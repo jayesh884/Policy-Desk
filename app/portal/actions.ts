@@ -1,148 +1,59 @@
 "use server";
 
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import {
-  OTP_MAX_ATTEMPTS,
-  OTP_MINUTES,
-  clearChallengeCookie,
-  createCustomerSession,
-  destroyCustomerSession,
-  generateOtp,
-  getCustomerSession,
-  hashOtp,
-  otpMatches,
-  readChallengeCookie,
-  setChallengeCookie,
-} from "@/lib/auth/customer-session";
+import { createCustomerSession, destroyCustomerSession, getCustomerSession } from "@/lib/auth/customer-session";
 import { createServiceClient } from "@/lib/supabase/service";
 import { clientIpHash, rateLimit } from "@/lib/services/rate-limit";
-import { sendOtpEmail } from "@/lib/services/mailer";
 import { writeCustomerAudit } from "@/lib/services/audit";
-import { normalizePolicyNumber } from "@/lib/utils/normalize";
+import { nextFupMonth, normalizePolicyNumber } from "@/lib/utils/normalize";
+import type { PortalErrorKey, PortalRequestErrorKey } from "@/lib/i18n/portal";
+import { revalidatePath } from "next/cache";
 
-export type PortalState = { error?: string };
+export type PortalState = { error?: PortalErrorKey };
 
-const startSchema = z.object({
+const schema = z.object({
   policy_number: z.string().trim(),
-  date_of_birth: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter your date of birth"),
+  date_of_birth: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 
 const hashKey = (v: string) => createHash("sha256").update(v).digest("hex").slice(0, 32);
 
 /**
- * Step 1: policy number + DOB. The response never reveals whether the
- * details matched; a code is emailed only to the address the agent verified.
+ * Customer sign-in with policy number + date of birth (no OTP, by the agent's choice).
+ * Protections: strict per-IP and per-policy rate limits, only customers the agent has
+ * enabled can sign in, the same message for every failure, server-side sessions.
  */
-export async function startVerificationAction(_prev: PortalState, formData: FormData): Promise<PortalState> {
-  const parsed = startSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+export async function customerLoginAction(_prev: PortalState, formData: FormData): Promise<PortalState> {
+  const parsed = schema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: "errDob" };
   const policyNumber = normalizePolicyNumber(parsed.data.policy_number);
-  if (!policyNumber) return { error: "Enter your policy number (digits only)." };
+  if (!policyNumber) return { error: "errPolicy" };
 
   const ip = await clientIpHash();
   const allowed =
-    (await rateLimit(`portal-start:ip:${ip}`, 10, 900)) && (await rateLimit(`portal-start:policy:${hashKey(policyNumber)}`, 5, 900));
-  if (!allowed) return { error: "Too many attempts. Please wait 15 minutes and try again." };
+    (await rateLimit(`portal-login:ip:${ip}`, 10, 900)) && (await rateLimit(`portal-login:policy:${hashKey(policyNumber)}`, 5, 900));
+  if (!allowed) return { error: "errTooMany" };
 
   const svc = createServiceClient();
   const { data: rows } = await svc
     .from("policies")
-    .select("customer_id, customers!inner(id, full_name, date_of_birth, email, portal_enabled, is_active)")
+    .select("customer_id, customers!inner(id, date_of_birth, portal_enabled, is_active)")
     .eq("policy_number", policyNumber);
 
-  type C = { id: string; full_name: string; date_of_birth: string | null; email: string | null; portal_enabled: boolean; is_active: boolean };
+  type C = { id: string; date_of_birth: string | null; portal_enabled: boolean; is_active: boolean };
   const match = (rows ?? [])
     .map((r) => r.customers as unknown as C)
-    .find((c) => c && c.date_of_birth === parsed.data.date_of_birth && c.portal_enabled && c.is_active && c.email);
+    .find((c) => c && c.date_of_birth === parsed.data.date_of_birth && c.portal_enabled && c.is_active);
 
-  const challengeId = randomUUID();
-  const code = generateOtp();
-  const expires = new Date(Date.now() + OTP_MINUTES * 60_000).toISOString();
-
-  let send = false;
-  if (match) {
-    // At most 3 codes per customer per 15 minutes.
-    send = await rateLimit(`portal-otp:customer:${match.id}`, 3, 900);
+  if (!match) {
+    await writeCustomerAudit(null, "portal.login_failed", { reason: "no_match" });
+    return { error: "errNoMatch" };
   }
 
-  const { error } = await svc.from("customer_otp_challenges").insert({
-    id: challengeId,
-    customer_id: match && send ? match.id : null,
-    code_hash: match && send ? hashOtp(challengeId, code) : null,
-    expires_at: expires,
-  });
-  if (error) return { error: "Something went wrong. Please try again." };
-
-  if (match && send) {
-    try {
-      await sendOtpEmail(match.email!, match.full_name, code, OTP_MINUTES);
-      await writeCustomerAudit(match.id, "portal.otp_sent", {});
-    } catch (e) {
-      console.error("OTP email failed", (e as Error).message);
-      await writeCustomerAudit(match.id, "portal.otp_failed", { reason: "smtp_error" });
-    }
-  } else {
-    await writeCustomerAudit(null, "portal.login_failed", { reason: match ? "otp_throttled" : "no_match" });
-  }
-
-  await setChallengeCookie(challengeId);
-  redirect("/portal/verify");
-}
-
-/** Step 2: verify the emailed code and start a server-side session. */
-export async function verifyOtpAction(_prev: PortalState, formData: FormData): Promise<PortalState> {
-  const code = String(formData.get("code") ?? "").replace(/\s/g, "");
-  if (!/^\d{6}$/.test(code)) return { error: "Enter the 6-digit code." };
-
-  const challengeId = await readChallengeCookie();
-  if (!challengeId) return { error: "Your verification has expired. Please start again." };
-
-  const ip = await clientIpHash();
-  if (!(await rateLimit(`portal-verify:ip:${ip}`, 20, 900))) return { error: "Too many attempts. Please wait 15 minutes." };
-
-  const svc = createServiceClient();
-  const { data: ch } = await svc
-    .from("customer_otp_challenges")
-    .select("id, customer_id, code_hash, expires_at, attempts, consumed_at")
-    .eq("id", challengeId)
-    .maybeSingle();
-
-  const invalid = { error: "The code is incorrect or has expired." };
-  if (!ch || ch.consumed_at || new Date(ch.expires_at) <= new Date() || ch.attempts >= OTP_MAX_ATTEMPTS) {
-    return { error: "This code has expired or too many attempts were made. Please start again." };
-  }
-
-  // Count the attempt first (optimistic lock on the attempts value).
-  const { data: bumped } = await svc
-    .from("customer_otp_challenges")
-    .update({ attempts: ch.attempts + 1 })
-    .eq("id", ch.id)
-    .eq("attempts", ch.attempts)
-    .select("id");
-  if (!bumped?.length) return invalid;
-
-  if (!ch.customer_id || !ch.code_hash || !otpMatches(ch.id, code, ch.code_hash)) {
-    const left = OTP_MAX_ATTEMPTS - ch.attempts - 1;
-    if (ch.customer_id) await writeCustomerAudit(ch.customer_id, "portal.login_failed", { reason: "wrong_code" });
-    return { error: left > 0 ? `The code is incorrect. ${left} attempt${left === 1 ? "" : "s"} left.` : "Too many attempts. Please start again." };
-  }
-
-  const { data: consumed } = await svc
-    .from("customer_otp_challenges")
-    .update({ consumed_at: new Date().toISOString() })
-    .eq("id", ch.id)
-    .is("consumed_at", null)
-    .select("id");
-  if (!consumed?.length) return invalid;
-
-  const { data: customer } = await svc.from("customers").select("portal_enabled, is_active").eq("id", ch.customer_id).maybeSingle();
-  if (!customer?.portal_enabled || !customer.is_active) return { error: "Portal access is not enabled. Please contact your agent." };
-
-  await createCustomerSession(ch.customer_id);
-  await clearChallengeCookie();
-  await writeCustomerAudit(ch.customer_id, "portal.login", {});
+  await createCustomerSession(match.id);
+  await writeCustomerAudit(match.id, "portal.login", {});
   redirect("/portal/policies");
 }
 
@@ -151,4 +62,52 @@ export async function portalLogoutAction() {
   await destroyCustomerSession();
   if (session) await writeCustomerAudit(session.customerId, "portal.logout", {});
   redirect("/portal");
+}
+
+const requestSchema = z.object({
+  policyId: z.string().uuid(),
+  paymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")).optional(),
+  note: z.string().trim().max(300).optional(),
+});
+
+/**
+ * Customer reports a paid installment. Creates a PENDING request for the agent;
+ * the policy itself is only changed when the agent approves it.
+ */
+export async function submitFupRequestAction(input: {
+  policyId: string;
+  paymentDate?: string;
+  note?: string;
+}): Promise<{ ok: true } | { ok: false; error: PortalRequestErrorKey }> {
+  const session = await getCustomerSession();
+  if (!session) return { ok: false, error: "errGeneric" };
+  const parsed = requestSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "errGeneric" };
+  if (!(await rateLimit(`portal-fup:customer:${session.customerId}`, 10, 86400))) return { ok: false, error: "errTooMany" };
+
+  const svc = createServiceClient();
+  const { data: p } = await svc
+    .from("policies")
+    .select("id, customer_id, first_unpaid_premium, payment_mode")
+    .eq("id", parsed.data.policyId)
+    .eq("customer_id", session.customerId) // only the customer's own policy
+    .maybeSingle();
+  if (!p) return { ok: false, error: "errGeneric" };
+  // The new F.U.P. is computed on the server from the payment mode — never taken from the client.
+  const to = nextFupMonth(p.first_unpaid_premium, p.payment_mode);
+  if (!p.first_unpaid_premium || !to) return { ok: false, error: "errCannotUpdate" };
+
+  const { error } = await svc.from("fup_update_requests").insert({
+    policy_id: p.id,
+    customer_id: session.customerId,
+    from_fup: p.first_unpaid_premium,
+    to_fup: to,
+    payment_date: parsed.data.paymentDate || null,
+    note: parsed.data.note || null,
+  });
+  if (error) return { ok: false, error: error.code === "23505" ? "errAlreadyPending" : "errGeneric" };
+
+  await writeCustomerAudit(session.customerId, "portal.fup_reported", { policy_id: p.id, from: p.first_unpaid_premium, to });
+  revalidatePath("/portal/policies");
+  return { ok: true };
 }

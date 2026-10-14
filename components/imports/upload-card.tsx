@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, FileUp, Loader2, UploadCloud, X } from "lucide-react";
@@ -45,6 +45,11 @@ export function UploadCard({
     setFiles(chosen);
   };
 
+  // A file chosen before the page finished hydrating would otherwise be ignored.
+  useEffect(() => {
+    if (input.current?.files?.length) pick(input.current.files);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const upload = () =>
     start(async () => {
       const failed: typeof problems = [];

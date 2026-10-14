@@ -19,21 +19,6 @@ export const env = {
   get supabaseServiceRoleKey() {
     return required("SUPABASE_SERVICE_ROLE_KEY");
   },
-  get otpSecret() {
-    const v = required("CUSTOMER_OTP_SECRET");
-    if (v.length < 32) throw new Error("CUSTOMER_OTP_SECRET must be at least 32 characters.");
-    return v;
-  },
-  get smtp() {
-    return {
-      host: required("SMTP_HOST"),
-      port: Number(process.env.SMTP_PORT ?? 587),
-      secure: (process.env.SMTP_SECURE ?? "false") === "true",
-      user: required("SMTP_USER"),
-      password: required("SMTP_PASSWORD"),
-      from: required("SMTP_FROM"),
-    };
-  },
   get agentDisplayName() {
     return process.env.NEXT_PUBLIC_AGENT_DISPLAY_NAME ?? "LIC Agent";
   },

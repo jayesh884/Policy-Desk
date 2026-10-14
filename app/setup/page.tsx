@@ -8,11 +8,6 @@ const REQUIRED = [
   "NEXT_PUBLIC_SUPABASE_URL",
   "NEXT_PUBLIC_SUPABASE_ANON_KEY",
   "SUPABASE_SERVICE_ROLE_KEY",
-  "CUSTOMER_OTP_SECRET",
-  "SMTP_HOST",
-  "SMTP_USER",
-  "SMTP_PASSWORD",
-  "SMTP_FROM",
 ];
 
 /** Shown when environment variables are missing. Lists names only, never values. */
@@ -39,7 +34,7 @@ export default function SetupPage() {
           ))}
         </ul>
         <p className="mt-4 text-xs text-muted-foreground">
-          Supabase values: Dashboard → Project Settings → API. See README section 4 for SMTP and the OTP secret.
+          Supabase values: Dashboard → Project Settings → API Keys.
         </p>
       </div>
     </div>

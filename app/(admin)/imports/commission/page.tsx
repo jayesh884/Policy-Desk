@@ -18,7 +18,8 @@ export default function CommissionImportPage() {
         "The same policy can appear several times with different DueDt (arrears) — each is kept.",
         "Commission rows never change F.U.P. When DueDt suggests payment, a note is shown and the next due list confirms it.",
         "A batch that was already imported is detected and rows are never recorded twice.",
-        "Rows for policies not yet in the master are still recorded and linked automatically by policy number.",
+        "Policies not yet in the master are added from the bill (name, plan, D.O.C. = Risk Date, premium); mode and F.U.P. are filled by the next Premium Due List.",
+        "You see a summary — new policies and commission rows — before anything is saved.",
       ]}
     />
   );

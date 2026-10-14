@@ -410,14 +410,15 @@ export function reconcileDueList(file: ParsedFile<DueListValue>, snapshot: Snaps
     if (v.installments_due > 1) rec.notes.push(`${v.installments_due} installments due (₹${v.total_premium.toLocaleString("en-IN")} in total).`);
 
     if (!existing) {
-      // Policy not in master: a candidate the agent must explicitly approve.
+      // Policy not in master: added on apply (shown in the summary first).
       rec.classification = "NEW_POLICY";
       rec.action = "CREATE";
-      rec.decision = "PENDING";
-      rec.notes.push("Not found in Policy Master. Approving creates the policy without a customer link; link it afterwards.");
+      rec.decision = "APPROVED";
+      rec.notes.push("Not in Policy Master — will be added with F.U.P., mode, plan and premium from this due list. Link it to a customer afterwards.");
       const clash = crossAgencyNote(snapshot, v.agency_code, v.policy_number);
       if (clash) {
         rec.classification = "MANUAL_REVIEW";
+        rec.decision = "PENDING";
         rec.conflict_details.push(clash);
       }
       rec.normalized_values = {
@@ -449,6 +450,24 @@ export function reconcileDueList(file: ParsedFile<DueListValue>, snapshot: Snaps
         if (!sameValue(existing[field], next)) changes[`policy.${field}`] = { old: str(existing[field]), new: str(next) };
       }
 
+      // Fill gaps only (e.g. a policy first created from a commission bill). Never overwrites a stored value.
+      const fills: [keyof ExistingPolicy, unknown, string][] = [
+        ["payment_mode", v.payment_mode, "mode"],
+        ["date_of_commencement", v.date_of_commencement, "D.o.C"],
+        ["plan_term_premium_term", v.plan_term, "plan/term"],
+        ["plan_number", v.plan_number, "plan"],
+        ["policy_term", v.policy_term, "term"],
+        ["premium_amount", v.installment_premium, "premium"],
+      ];
+      const filled: string[] = [];
+      for (const [field, next, label] of fills) {
+        if ((existing[field] === null || existing[field] === undefined || existing[field] === "") && next !== null && next !== undefined) {
+          changes[`policy.${field}`] = { old: null, new: str(next) };
+          filled.push(label);
+        }
+      }
+      if (filled.length) rec.notes.push(`Missing ${filled.join(", ")} will be filled from this due list.`);
+
       // Supporting comparisons — reported, never applied.
       if (existing.date_of_commencement && existing.date_of_commencement !== v.date_of_commencement) {
         rec.conflict_details.push(
@@ -471,7 +490,7 @@ export function reconcileDueList(file: ParsedFile<DueListValue>, snapshot: Snaps
         rec.classification = "FUP_CHANGED";
         rec.decision = "APPROVED";
       } else if (cmp === 0) {
-        rec.classification = "UNCHANGED";
+        rec.classification = filled.length ? "CHANGED" : "UNCHANGED";
         rec.decision = "APPROVED";
       } else {
         rec.classification = "CONFLICT";
@@ -513,6 +532,7 @@ export function reconcileCommission(file: ParsedFile<CommissionValue>, snapshot:
     (v) => `${v.agency_code}|${v.policy_number}|${v.due_date}`,
   );
   records.push(...duplicates);
+  const creating = new Set<string>(); // unmatched policies already marked for creation in this bill
 
   for (const row of primary) {
     const v = row.value!;
@@ -543,9 +563,29 @@ export function reconcileCommission(file: ParsedFile<CommissionValue>, snapshot:
           `Premium due ${monthToDisplay(dueMonth)} was adjusted on ${v.adjustment_date.split("-").reverse().join("/")}. Stored F.U.P. ${monthToDisplay(existing.first_unpaid_premium)} is not changed; the next Premium Due List will confirm it.`,
         );
       }
-    } else {
+    } else if (crossAgencyNote(snapshot, v.agency_code, v.policy_number)) {
       rec.classification = "UNMATCHED";
-      rec.notes.push("Policy not in Policy Master. The commission will still be recorded and linked when the policy is added.");
+      rec.notes.push(crossAgencyNote(snapshot, v.agency_code, v.policy_number)!);
+      rec.notes.push("Commission is recorded; the policy is not created automatically. Add it manually if needed.");
+    } else {
+      const key = policyKey(v.agency_code, v.policy_number);
+      const plan = /^(\d{1,4})-/.exec(v.plan_term)?.[1] ?? null;
+      // Policy data the bill provides; Risk Date equals the D.O.C. in LIC bills. Mode and F.U.P. come from the next due list.
+      rec.normalized_values = {
+        ...v,
+        create_policy: !creating.has(key),
+        date_of_commencement: v.risk_date,
+        plan_number: plan,
+        premium_amount: v.premium,
+      };
+      if (!creating.has(key)) {
+        creating.add(key);
+        rec.classification = "NEW_POLICY";
+        rec.notes.push("Not in Policy Master — the policy will be added from this bill (name, plan, D.O.C. = Risk Date, premium). Mode and F.U.P. will be filled by the next Premium Due List.");
+      } else {
+        rec.classification = "COMMISSION";
+        rec.notes.push("Arrear row for a policy added from this bill.");
+      }
     }
 
     if (conflicted.has(row.rowNumber)) {

@@ -8,17 +8,18 @@ import {
   ChevronsLeft,
   ChevronsRight,
   FileUp,
+  Globe,
   LayoutDashboard,
   LogOut,
   Menu,
   ScrollText,
   Settings,
-  ShieldCheck,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { NAV_SECTIONS, isActive } from "./nav-config";
 import { NavigationProgress } from "./navigation-progress";
+import { LogoMark } from "@/components/site/logo";
 import { signOutAction } from "@/app/login/actions";
 
 /*
@@ -80,6 +81,14 @@ function UserMenu({
           </div>
           <DropdownMenu.Item asChild>
             <Link
+              href="/"
+              className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-slate-700 outline-none hover:bg-slate-100 focus:bg-slate-100"
+            >
+              <Globe className="h-4 w-4 text-slate-400" /> Back to home page
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild>
+            <Link
               href="/settings"
               className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-slate-700 outline-none hover:bg-slate-100 focus:bg-slate-100"
             >
@@ -104,7 +113,7 @@ const BOTTOM_NAV = [
   { href: "/customers", label: "Customers", icon: Users, match: ["/customers"] },
   { href: "/policies", label: "Policies", icon: ScrollText, match: ["/policies"] },
   { href: "/imports", label: "Imports", icon: FileUp, match: ["/imports"] },
-  { href: "/more", label: "More", icon: Menu, match: ["/more", "/fup-history", "/audit-logs", "/portal-access", "/settings"] },
+  { href: "/more", label: "More", icon: Menu, match: ["/more", "/fup-requests", "/fup-history", "/audit-logs", "/portal-access", "/settings"] },
 ];
 
 export function AppShell({ children, user }: { children: React.ReactNode; user: { name: string; email: string } }) {
@@ -148,9 +157,7 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
       >
         <div className={cn("flex h-16 shrink-0 items-center justify-center px-3", wide("lg:justify-start lg:px-5"))}>
           <Link href="/dashboard" className="flex min-w-0 items-center gap-3" aria-label="Policy Desk home">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-sky-500 text-white shadow-md shadow-indigo-500/25">
-              <ShieldCheck className="h-[18px] w-[18px]" />
-            </span>
+            <LogoMark className="h-9 w-9" />
             <span className={cn("hidden min-w-0 leading-tight", wide("lg:block"))}>
               <span className="block truncate text-[15px] font-bold tracking-tight text-slate-900">Policy Desk</span>
               <span className="block truncate text-[11px] font-medium text-slate-500">LIC Agent Portal</span>
@@ -214,28 +221,49 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
               </button>
             }
           />
-          <button
-            onClick={toggle}
-            className="mt-1.5 hidden h-8 w-full items-center justify-center gap-1.5 rounded-lg text-[11.5px] font-medium text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 lg:flex"
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {collapsed ? (
-              <ChevronsRight className="h-4 w-4" />
-            ) : (
-              <>
-                <ChevronsLeft className="h-4 w-4" /> Collapse
-              </>
+          <Link
+            href="/"
+            title="Back to home page"
+            className={cn(
+              "mt-1.5 flex h-8 items-center justify-center gap-1.5 rounded-lg text-[11.5px] font-semibold text-indigo-600 transition-colors hover:bg-indigo-50",
             )}
-          </button>
+          >
+            <Globe className="h-4 w-4" />
+            <span className={cn("hidden", wide("lg:inline"))}>Back to home page</span>
+          </Link>
+          <div className={cn("mt-1 flex flex-col gap-1", wide("lg:flex-row"))}>
+            <form action={signOutAction} className="flex-1">
+              <button
+                type="submit"
+                title="Sign out"
+                className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg text-[11.5px] font-semibold text-rose-600 transition-colors hover:bg-rose-50"
+              >
+                <LogOut className="h-4 w-4" />
+                <span className={cn("hidden", wide("lg:inline"))}>Sign out</span>
+              </button>
+            </form>
+            <button
+              onClick={toggle}
+              className="hidden h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-[11.5px] font-medium text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 lg:flex"
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            >
+              {collapsed ? (
+                <ChevronsRight className="h-4 w-4" />
+              ) : (
+                <>
+                  <ChevronsLeft className="h-4 w-4" /> Collapse
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </aside>
 
       {/* ── Phone header ── */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-lg md:hidden">
         <Link href="/dashboard" className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-sky-500 text-white shadow-sm">
-            <ShieldCheck className="h-4 w-4" />
-          </span>
+          <LogoMark className="h-8 w-8" />
           <span className="text-[15px] font-bold tracking-tight text-slate-900">Policy Desk</span>
         </Link>
         <UserMenu

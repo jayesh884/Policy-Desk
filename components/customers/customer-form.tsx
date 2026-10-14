@@ -64,10 +64,9 @@ export function CustomerForm({ customerId, defaults }: { customerId?: string; de
         {err("mobile_number")}
       </div>
       <div className="space-y-1.5 md:col-span-2">
-        <Label htmlFor="email">Email (used for customer portal OTP)</Label>
+        <Label htmlFor="email">Email</Label>
         <Input id="email" type="email" {...register("email")} aria-invalid={!!errors.email} />
         {err("email")}
-        {customerId && <p className="text-xs text-muted-foreground">Changing the email turns off portal access until you re-enable it.</p>}
       </div>
       <div className="space-y-1.5 md:col-span-2">
         <Label htmlFor="address">Address</Label>

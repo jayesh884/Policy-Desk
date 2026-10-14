@@ -41,11 +41,9 @@ export async function updateCustomerAction(id: string, input: CustomerInput): Pr
     if (!before) return { ok: false, error: "Customer not found" };
 
     const v = parsed.data;
-    // A changed email must be re-confirmed by the agent before portal OTPs go to it.
-    const emailChanged = (before.email ?? null) !== (v.email ?? null);
     const { error } = await ctx.supabase
       .from("customers")
-      .update({ ...v, name_key: nameKey(v.full_name), ...(emailChanged ? { portal_enabled: false } : {}) })
+      .update({ ...v, name_key: nameKey(v.full_name) })
       .eq("id", id);
     if (error) return { ok: false, error: error.message };
 
@@ -70,7 +68,7 @@ export async function updateCustomerAction(id: string, input: CustomerInput): Pr
           })),
       );
       if (rows.length) await ctx.supabase.from("policy_update_history").insert(rows);
-      await writeAudit(ctx, "customer.updated", "customer", id, { changes, portal_disabled: emailChanged });
+      await writeAudit(ctx, "customer.updated", "customer", id, { changes });
     }
     revalidatePath(`/customers/${id}`);
     revalidatePath("/customers");

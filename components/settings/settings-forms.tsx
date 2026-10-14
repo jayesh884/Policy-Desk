@@ -2,14 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Mail, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Input, Label } from "@/components/ui/primitives";
 import {
   changePasswordAction,
   saveAgencyCodeAction,
-  sendTestEmailAction,
   updateProfileAction,
 } from "@/app/(admin)/settings/actions";
 
@@ -105,22 +104,6 @@ export function ProfileForm({ name, email }: { name: string; email: string }) {
         </div>
         <p className="text-xs text-muted-foreground">At least 10 characters with a letter and a number.</p>
       </div>
-    </div>
-  );
-}
-
-export function SmtpTest({ configured }: { configured: boolean }) {
-  const { pending, run } = useAction();
-  return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-sm">
-        SMTP is{" "}
-        {configured ? <Badge variant="success">configured</Badge> : <Badge variant="danger">not configured</Badge>}
-        <span className="block text-xs text-muted-foreground">Used to send customer portal verification codes.</span>
-      </p>
-      <Button variant="outline" disabled={pending || !configured} onClick={() => run(sendTestEmailAction, "Test email sent to your address")}>
-        {pending ? <Loader2 className="animate-spin" /> : <Mail />} Send test email
-      </Button>
     </div>
   );
 }

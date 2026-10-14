@@ -1,11 +1,13 @@
 import Link from "next/link";
 import {
   AlertTriangle,
+  BellRing,
   CalendarClock,
   FileText,
   FileSpreadsheet,
   FolderClock,
   History,
+  Home,
   IndianRupee,
   ReceiptIndianRupee,
   ScrollText,
@@ -17,7 +19,7 @@ import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from
 import { EmptyState, PageHeader, StatCard } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { CommissionChart, FupByMonthChart, ModeChart } from "@/components/dashboard/charts";
-import { addMonths, currentMonthIso, formatDateTime, formatINR, formatMonth } from "@/lib/utils/format";
+import { addMonths, currentMonthIso, formatDateTime, formatINR, formatINRCompact, formatMonth } from "@/lib/utils/format";
 import { BATCH_STATUS, IMPORT_TYPE_LABEL } from "@/lib/constants";
 import { displayFieldValue } from "@/lib/utils/display";
 import { FupBadge } from "@/components/policies/fup-badge";
@@ -44,11 +46,12 @@ export default async function DashboardPage() {
   const { supabase, fullName } = await requireAdmin();
   const month = currentMonthIso();
 
-  const [statsRes, duesRes, importsRes, historyRes, customersRes] = await Promise.all([
+  const [statsRes, duesRes, importsRes, historyRes, customersRes, requestsRes] = await Promise.all([
     supabase.rpc("dashboard_stats"),
     supabase
       .from("policies")
       .select("id, policy_number, policyholder_name, first_unpaid_premium, payment_mode, premium_amount")
+      .gte("first_unpaid_premium", month)
       .lte("first_unpaid_premium", addMonths(month, 1))
       .order("first_unpaid_premium", { ascending: true })
       .limit(8),
@@ -64,7 +67,9 @@ export default async function DashboardPage() {
       .order("updated_at", { ascending: false })
       .limit(6),
     supabase.from("customers").select("id, full_name, updated_at").order("updated_at", { ascending: false }).limit(5),
+    supabase.from("fup_update_requests").select("id", { count: "exact", head: true }).eq("status", "PENDING"),
   ]);
+  const pendingReports = requestsRes.count ?? 0;
 
   const s = (statsRes.data ?? null) as Stats | null;
   const firstName = fullName.split(" ")[0];
@@ -76,6 +81,11 @@ export default async function DashboardPage() {
         description="Overview of your customers, policies and imports"
         actions={
           <>
+            <Button variant="outline" asChild>
+              <Link href="/">
+                <Home /> Back to home
+              </Link>
+            </Button>
             <Button variant="outline" asChild>
               <Link href="/customers/new">
                 <UserPlus /> Add customer
@@ -94,6 +104,19 @@ export default async function DashboardPage() {
         <Card className="mb-6 border-red-200 bg-red-50 p-4 text-sm text-red-700">
           Could not load statistics: {statsRes.error.message}. Check that the database migration has been applied.
         </Card>
+      )}
+
+      {pendingReports > 0 && (
+        <Link
+          href="/fup-requests"
+          className="mb-4 flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 transition-colors hover:bg-amber-100"
+        >
+          <BellRing className="h-5 w-5 shrink-0 text-amber-600" />
+          <span className="flex-1">
+            <strong>{pendingReports}</strong> customer{pendingReports === 1 ? " has" : "s have"} reported a premium payment — confirm to update F.U.P.
+          </span>
+          <span className="font-semibold">Review →</span>
+        </Link>
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -138,14 +161,14 @@ export default async function DashboardPage() {
         />
         <StatCard
           label="Annualised premium"
-          value={s ? formatINR(s.annualized_premium, true) : "—"}
-          hint="Yearly premium value"
+          value={s ? formatINRCompact(s.annualized_premium) : "—"}
+          hint={s ? `${formatINR(s.annualized_premium, true)} per year` : "Yearly premium value"}
           icon={IndianRupee}
           href="/policies"
         />
         <StatCard
           label="Commission"
-          value={s?.commission_by_month.length ? formatINR(s.commission_by_month[s.commission_by_month.length - 1].commission, true) : "—"}
+          value={s?.commission_by_month.length ? formatINRCompact(s.commission_by_month[s.commission_by_month.length - 1].commission) : "—"}
           hint={s?.commission_by_month.length ? formatMonth(`${s.commission_by_month[s.commission_by_month.length - 1].month}-01`) : "No bills yet"}
           icon={ReceiptIndianRupee}
           href="/imports/commission"
@@ -188,7 +211,7 @@ export default async function DashboardPage() {
           <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
             <div>
               <CardTitle>Upcoming premium dues</CardTitle>
-              <CardDescription>F.U.P. up to {formatMonth(addMonths(month, 1))}</CardDescription>
+              <CardDescription>F.U.P. {formatMonth(month)} – {formatMonth(addMonths(month, 1))}</CardDescription>
             </div>
             <Button variant="ghost" size="sm" asChild>
               <Link href="/dues">View all</Link>

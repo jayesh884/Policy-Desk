@@ -1,12 +1,26 @@
 "use client";
 
-import { useState } from "react";
-import { AlertTriangle, CalendarClock, ScrollText } from "lucide-react";
-import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/components/ui/primitives";
+import { useEffect, useState, useTransition } from "react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, CalendarCheck2, CalendarClock, CheckCircle2, Clock3, History, Loader2, ScrollText, XCircle } from "lucide-react";
+import { toast } from "sonner";
+import { Badge, Card, CardContent } from "@/components/ui/primitives";
 import { EmptyState, Field } from "@/components/ui/misc";
 import { cn } from "@/lib/utils/cn";
 import { currentMonthIso, formatDate, formatINR, formatMonth } from "@/lib/utils/format";
+import { dueDateFromFup, nextFupMonth } from "@/lib/utils/normalize";
 import { FLAG_LABEL } from "@/lib/constants";
+import { PORTAL_DICT, type Lang } from "@/lib/i18n/portal";
+import { submitFupRequestAction } from "../actions";
+
+export interface TimelineEntry {
+  at: string;
+  kind: "dueList" | "agent" | "customer" | "master" | "correction" | "rejected";
+  from: string | null;
+  to: string | null;
+  note?: string | null;
+}
 
 export interface PortalPolicy {
   key: string;
@@ -28,28 +42,61 @@ export interface PortalPolicy {
   due_list_flag: string | null;
   maturity_date: string | null;
   no_premium_due: boolean;
+  pending: { created_at: string; to_fup: string } | null;
+  lastRejected: { reason: string } | null;
+  timeline: TimelineEntry[];
 }
 
-export function PolicyViewer({ policies }: { policies: PortalPolicy[] }) {
+function LicLogo({ className }: { className?: string }) {
+  return <Image src="/insurers/lic.webp" alt="LIC of India" width={324} height={160} className={cn("h-auto w-auto object-contain", className)} />;
+}
+
+export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lang: Lang }) {
+  const t = PORTAL_DICT[lang];
   const [active, setActive] = useState(0);
+  const [showNext, setShowNext] = useState(false);
+  const [paymentDate, setPaymentDate] = useState("");
+  const [note, setNote] = useState("");
+  const [sending, startSend] = useTransition();
+  const router = useRouter();
+  useEffect(() => {
+    setShowNext(false);
+    setNote("");
+    setPaymentDate("");
+  }, [active]);
+
   if (!policies.length) {
     return (
       <Card>
-        <EmptyState icon={ScrollText} title="No policies linked yet" description="Please contact your agent." />
+        <EmptyState icon={ScrollText} title={t.noPolicies} description={t.contactAgent} />
       </Card>
     );
   }
   const p = policies[Math.min(active, policies.length - 1)];
   const month = currentMonthIso();
-  const overdue = p.first_unpaid_premium !== null && p.first_unpaid_premium < month;
-  const thisMonth = p.first_unpaid_premium === month;
+  const noPremium = p.no_premium_due && !p.first_unpaid_premium;
+  const overdue = !noPremium && p.first_unpaid_premium !== null && p.first_unpaid_premium < month;
+  const thisMonth = !noPremium && p.first_unpaid_premium === month;
   const recentDueList = p.due_list_month && p.due_list_month >= month.slice(0, 4) + "-01-01";
+  const mode = p.payment_mode ? t.modes[p.payment_mode] ?? p.payment_mode : "—";
+
+  const status = noPremium
+    ? { label: t.statusNoPremium, cls: "bg-emerald-50 text-emerald-700 ring-emerald-100", icon: CheckCircle2 }
+    : overdue
+      ? { label: t.statusOverdue, cls: "bg-rose-50 text-rose-700 ring-rose-100", icon: AlertTriangle }
+      : thisMonth
+        ? { label: t.statusThisMonth, cls: "bg-amber-50 text-amber-700 ring-amber-100", icon: CalendarClock }
+        : { label: t.statusUpToDate, cls: "bg-indigo-50 text-indigo-700 ring-indigo-100", icon: CheckCircle2 };
+
+  // Preview only: what the next due would be once this installment is paid.
+  const nextMonth = nextFupMonth(p.first_unpaid_premium, p.payment_mode);
+  const nextDate = nextMonth ? dueDateFromFup(nextMonth, p.date_of_commencement) : null;
 
   return (
     <div className="space-y-4">
       {policies.length > 1 && (
         <div className="-mx-4 overflow-x-auto px-4">
-          <div className="flex gap-2" role="tablist" aria-label="Your policies">
+          <div className="flex gap-2" role="tablist">
             {policies.map((x, i) => (
               <button
                 key={x.key}
@@ -57,56 +104,143 @@ export function PolicyViewer({ policies }: { policies: PortalPolicy[] }) {
                 aria-selected={i === active}
                 onClick={() => setActive(i)}
                 className={cn(
-                  "shrink-0 rounded-lg border px-3 py-2 text-left text-sm transition-colors",
-                  i === active ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-primary/40",
+                  "shrink-0 rounded-xl border px-3.5 py-2 text-left text-sm transition-colors",
+                  i === active ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white hover:border-indigo-200",
                 )}
               >
-                <span className="tabular block font-medium">{x.policy_number}</span>
-                <span className={cn("block text-xs", i === active ? "text-primary-foreground/80" : "text-muted-foreground")}>
-                  {x.policyholder_name}
-                </span>
+                <span className="tabular block font-semibold">{x.policy_number}</span>
+                <span className={cn("block text-xs", i === active ? "text-slate-300" : "text-slate-500")}>{x.policyholder_name}</span>
               </button>
             ))}
           </div>
         </div>
       )}
 
-      <Card className={cn(overdue ? "border-red-200" : thisMonth ? "border-amber-200" : "")}>
-        <CardContent className="flex items-center gap-4 pt-4 md:pt-5">
+      {/* Status / F.U.P. card */}
+      <Card className={cn("overflow-hidden", overdue ? "border-rose-200" : thisMonth ? "border-amber-200" : "")}>
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-4 py-3 md:px-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-10 items-center rounded-lg bg-white px-2 ring-1 ring-slate-200">
+              <LicLogo className="max-h-7" />
+            </span>
+            <span className="hidden min-w-0 truncate text-xs font-medium text-slate-500 sm:block">{t.insurer}</span>
+          </div>
+          <span className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1", status.cls)}>
+            <status.icon className="h-3.5 w-3.5" /> {status.label}
+          </span>
+        </div>
+        <CardContent className="flex items-start gap-4 pt-4 md:pt-5">
           <div
             className={cn(
               "flex h-12 w-12 shrink-0 items-center justify-center rounded-full",
-              overdue ? "bg-red-50 text-red-700" : thisMonth ? "bg-amber-50 text-amber-700" : "bg-accent text-primary",
+              overdue ? "bg-rose-50 text-rose-700" : thisMonth ? "bg-amber-50 text-amber-700" : noPremium ? "bg-emerald-50 text-emerald-700" : "bg-indigo-50 text-indigo-600",
             )}
           >
             {overdue ? <AlertTriangle className="h-6 w-6" /> : <CalendarClock className="h-6 w-6" />}
           </div>
-          <div className="min-w-0">
-            <p className="text-sm text-muted-foreground">Next premium due (F.U.P.)</p>
-            {p.no_premium_due && !p.first_unpaid_premium ? (
+          <div className="min-w-0 flex-1">
+            <p className="text-sm text-slate-500">{t.nextDue}</p>
+            {noPremium ? (
               <>
-                <p className="text-2xl font-semibold text-emerald-700">No premium due</p>
-                <p className="text-sm text-muted-foreground">No further premium is payable on this policy.</p>
+                <p className="text-2xl font-bold text-emerald-700">{t.noPremiumDue}</p>
+                <p className="text-sm text-slate-500">{t.noFurtherPremium}</p>
               </>
             ) : (
               <>
-                <p className="tabular text-2xl font-semibold">{formatMonth(p.first_unpaid_premium)}</p>
-                <p className="text-sm text-muted-foreground">
-                  {p.next_due_date ? `Due date ${formatDate(p.next_due_date)}` : "Due date not available"} ·{" "}
-                  {formatINR(p.premium_amount)} {p.payment_mode ? `(${p.payment_mode})` : ""}
+                <p className="tabular text-3xl font-bold tracking-tight text-slate-900">{formatMonth(p.first_unpaid_premium)}</p>
+                <p className="text-sm text-slate-500">
+                  {p.next_due_date ? `${t.dueDate} ${formatDate(p.next_due_date)}` : t.dueDateNA} · {formatINR(p.premium_amount)} ({mode})
                 </p>
               </>
             )}
-            {overdue && <p className="mt-1 text-sm font-medium text-red-700">This premium is overdue. Please contact your agent.</p>}
-          </div>
+            {overdue && <p className="mt-1 text-sm font-medium text-rose-700">{t.overdue}</p>}
+            {thisMonth && <p className="mt-1 text-sm font-medium text-amber-700">{t.dueThisMonth}</p>}
+
+            {!noPremium && p.first_unpaid_premium && (
+              <div className="mt-4 rounded-xl border border-dashed border-indigo-200 bg-indigo-50/40 p-3.5">
+                {p.pending ? (
+                  <p className="flex items-start gap-2 text-sm font-medium text-indigo-800">
+                    <Clock3 className="mt-0.5 h-4 w-4 shrink-0" />
+                    {t.pendingBanner(formatDate(p.pending.created_at), formatMonth(p.pending.to_fup))}
+                  </p>
+                ) : !nextMonth ? (
+                  <p className="text-sm text-slate-600">{t.singlePremium}</p>
+                ) : !showNext ? (
+                  <div className="space-y-2">
+                    {p.lastRejected && (
+                      <p className="flex items-start gap-2 text-xs font-medium text-rose-700">
+                        <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {t.rejectedBanner(p.lastRejected.reason)}
+                      </p>
+                    )}
+                    <button type="button" onClick={() => setShowNext(true)} className="inline-flex items-center gap-2 text-sm font-semibold text-indigo-700">
+                      <CalendarCheck2 className="h-4 w-4" /> {t.reportPaid} →
+                    </button>
+                  </div>
+                ) : (
+                  <form
+                    className="space-y-3"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      startSend(async () => {
+                        const res = await submitFupRequestAction({ policyId: p.key, paymentDate, note });
+                        if (!res.ok) toast.error(t[res.error]);
+                        else {
+                          toast.success(t.sentOk);
+                          setShowNext(false);
+                          router.refresh();
+                        }
+                      });
+                    }}
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">{t.reportTitle}</p>
+                      <p className="mt-0.5 text-xs text-slate-600">{t.reportHelp(formatMonth(p.first_unpaid_premium), formatMonth(nextMonth))}</p>
+                      {nextDate && <p className="mt-1 text-xs text-slate-500">{t.nextAfterPayment(formatDate(nextDate), formatMonth(nextMonth))}</p>}
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="text-xs font-medium text-slate-600">
+                        {t.paymentDate}
+                        <input
+                          type="date"
+                          value={paymentDate}
+                          onChange={(e) => setPaymentDate(e.target.value)}
+                          className="mt-1 block h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900"
+                        />
+                      </label>
+                      <label className="text-xs font-medium text-slate-600">
+                        {t.noteLabel}
+                        <input
+                          value={note}
+                          maxLength={300}
+                          onChange={(e) => setNote(e.target.value)}
+                          className="mt-1 block h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900"
+                        />
+                      </label>
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="submit"
+                        disabled={sending}
+                        className="inline-flex h-10 items-center gap-2 rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white disabled:opacity-60"
+                      >
+                        {sending && <Loader2 className="h-4 w-4 animate-spin" />} {t.sendToAgent}
+                      </button>
+                      <button type="button" onClick={() => setShowNext(false)} className="h-10 rounded-lg px-3 text-sm font-semibold text-slate-600">
+                        {t.cancel}
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-slate-500">{t.agentUpdates}</p>
+                  </form>
+                )}
+              </div>
+            )}          </div>
         </CardContent>
       </Card>
 
       {recentDueList && p.due_list_installments ? (
         <Card>
-          <CardContent className="pt-4 text-sm md:pt-5">
-            As per LIC&apos;s due list for {formatMonth(p.due_list_month)}: {p.due_list_installments} installment
-            {p.due_list_installments > 1 ? "s" : ""} due, total {formatINR(p.due_list_total_premium)}.
+          <CardContent className="pt-4 text-sm text-slate-700 md:pt-5">
+            {t.dueListInfo(formatMonth(p.due_list_month), p.due_list_installments, formatINR(p.due_list_total_premium))}
             {p.due_list_flag && (
               <Badge variant="info" className="ml-2">
                 {FLAG_LABEL[p.due_list_flag] ?? p.due_list_flag}
@@ -116,32 +250,70 @@ export function PolicyViewer({ policies }: { policies: PortalPolicy[] }) {
         </Card>
       ) : null}
 
+      {/* Recent F.U.P. updates — imports, agent updates and confirmed customer reports */}
       <Card>
-        <CardHeader>
-          <CardTitle>Policy details</CardTitle>
-        </CardHeader>
-        <CardContent>
+        <div className="flex items-center gap-2 px-4 pb-1 pt-4 md:px-5 md:pt-5">
+          <History className="h-4 w-4 text-indigo-500" />
+          <h2 className="text-base font-semibold text-slate-900">{t.recentUpdates}</h2>
+        </div>
+        <CardContent className="pt-3">
+          {p.timeline.length === 0 ? (
+            <p className="text-sm text-slate-500">{t.noUpdates}</p>
+          ) : (
+            <ol className="relative space-y-4 border-l border-slate-200 pl-5">
+              {p.timeline.map((e, i) => {
+                const label = {
+                  dueList: t.srcDueList,
+                  agent: t.srcAgent,
+                  customer: t.srcCustomer,
+                  master: t.srcMaster,
+                  correction: t.srcCorrection,
+                  rejected: t.srcRejected,
+                }[e.kind];
+                const dot = e.kind === "rejected" ? "bg-rose-500" : e.kind === "dueList" ? "bg-sky-500" : e.kind === "customer" ? "bg-emerald-500" : "bg-indigo-500";
+                return (
+                  <li key={i} className="relative">
+                    <span className={cn("absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-white", dot)} />
+                    <p className="text-sm font-semibold text-slate-900">{label}</p>
+                    <p className="text-xs text-slate-500">
+                      {formatDate(e.at)} · F.U.P. {formatMonth(e.from)} → {formatMonth(e.to)}
+                      {e.note ? ` · ${e.note}` : ""}
+                    </p>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Policy details */}
+      <Card>
+        <div className="flex items-center justify-between gap-3 px-4 pb-1 pt-4 md:px-5 md:pt-5">
+          <h2 className="text-base font-semibold text-slate-900">{t.policyDetails}</h2>
+          <LicLogo className="max-h-8" />
+        </div>
+        <CardContent className="pt-3">
           <dl className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3">
-            <Field label="Policy number">
+            <Field label={t.policyNumber}>
               <span className="tabular">{p.policy_number}</span>
             </Field>
-            <Field label="Policyholder">{p.policyholder_name}</Field>
-            <Field label="Plan / Term">
+            <Field label={t.policyholder}>{p.policyholder_name}</Field>
+            <Field label={t.planTerm}>
               {p.plan_term_premium_term ?? "—"}
-              {p.policy_term ? <span className="block text-xs text-muted-foreground">Plan {p.plan_number}, {p.policy_term} years</span> : null}
+              {p.policy_term && p.plan_number ? (
+                <span className="block text-xs font-normal text-slate-500">{t.planYears(p.plan_number, p.policy_term)}</span>
+              ) : null}
             </Field>
-            <Field label="Premium paying term">{p.premium_paying_term ? `${p.premium_paying_term} years` : "—"}</Field>
-            <Field label="Sum assured">{formatINR(p.sum_assured, true)}</Field>
-            <Field label="Premium">{formatINR(p.premium_amount)}</Field>
-            <Field label="Payment mode">{p.payment_mode ?? "—"}</Field>
-            <Field label="Date of commencement">{formatDate(p.date_of_commencement)}</Field>
-            <Field label="Maturity date">{formatDate(p.maturity_date)}</Field>
-            <Field label="F.U.P.">{formatMonth(p.first_unpaid_premium)}</Field>
+            <Field label={t.ppt}>{p.premium_paying_term ? `${p.premium_paying_term} ${t.years}` : "—"}</Field>
+            <Field label={t.sumAssured}>{formatINR(p.sum_assured, true)}</Field>
+            <Field label={t.premium}>{formatINR(p.premium_amount)}</Field>
+            <Field label={t.paymentMode}>{mode}</Field>
+            <Field label={t.doc}>{formatDate(p.date_of_commencement)}</Field>
+            <Field label={t.maturity}>{formatDate(p.maturity_date)}</Field>
+            <Field label={t.fup}>{noPremium ? t.noPremiumDue : formatMonth(p.first_unpaid_premium)}</Field>
           </dl>
-          <p className="mt-5 text-xs text-muted-foreground">
-            Details are maintained by your agent from LIC records and may take a few days to reflect recent payments. For maturity,
-            bonus or surrender values, please contact your agent or LIC.
-          </p>
+          <p className="mt-5 text-xs leading-relaxed text-slate-500">{t.disclaimer}</p>
         </CardContent>
       </Card>
     </div>

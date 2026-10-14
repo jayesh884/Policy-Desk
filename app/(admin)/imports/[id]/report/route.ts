@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdminAction } from "@/lib/auth/admin";
 import { CLASSIFICATION, DECISION, FIELD_LABEL } from "@/lib/constants";
 
 function csvCell(v: unknown): string {
@@ -14,9 +14,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) return new NextResponse("Not found", { status: 404 });
 
-  const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return new NextResponse("Unauthorized", { status: 401 });
+  let supabase;
+  try {
+    ({ supabase } = await requireAdminAction());
+  } catch {
+    return new NextResponse("Unauthorized", { status: 401 });
+  }
 
   // RLS returns nothing for non-admins.
   const { data: batch } = await supabase.from("import_batches").select("original_filename").eq("id", id).maybeSingle();

@@ -33,7 +33,8 @@ async function parseFile(type: ImportType, buffer: ArrayBuffer, filename: string
   if (type === "EXCEL_MASTER") return parseExcelMasterFile(buffer, filename);
   let pages;
   try {
-    pages = await extractPdfLines(buffer);
+    // pdf.js transfers (detaches) the buffer it is given; keep the original intact for storage upload.
+    pages = await extractPdfLines(buffer.slice(0));
   } catch {
     return {
       importType: type,

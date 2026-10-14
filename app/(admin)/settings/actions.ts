@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdminAction } from "@/lib/auth/admin";
 import { writeAudit } from "@/lib/services/audit";
-import { sendOtpEmail } from "@/lib/services/mailer";
 import { normalizeAgencyCode } from "@/lib/utils/normalize";
 import type { ActionResult } from "@/app/(admin)/customers/actions";
 
@@ -56,16 +55,5 @@ export async function changePasswordAction(password: string): Promise<ActionResu
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
-  }
-}
-
-/** Sends a sample OTP email to the signed-in agent to verify SMTP settings. */
-export async function sendTestEmailAction(): Promise<ActionResult> {
-  try {
-    const ctx = await requireAdminAction();
-    await sendOtpEmail(ctx.email, ctx.fullName, "123456", 10);
-    return { ok: true };
-  } catch (e) {
-    return { ok: false, error: `SMTP error: ${(e as Error).message}` };
   }
 }

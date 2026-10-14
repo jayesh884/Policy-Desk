@@ -15,11 +15,13 @@ export function ReviewActions({
   pending,
   importType,
   classCounts,
+  impactText,
 }: {
   batchId: string;
   pending: number;
   importType: string;
   classCounts: Record<string, number>;
+  impactText: string;
 }) {
   const router = useRouter();
   const [busy, start] = useTransition();
@@ -89,9 +91,15 @@ export function ReviewActions({
         <ConfirmDialog
           title="Apply approved records?"
           description={
-            importType === "COMMISSION_BILL"
-              ? "Approved commission rows will be recorded. Policies are not changed."
-              : "Approved new policies will be created and approved changes saved, with full history. This runs as one transaction: if anything fails, nothing is changed."
+            <>
+              <span className="block font-medium text-slate-800">{impactText}</span>
+              <span className="mt-2 block">
+                {importType === "COMMISSION_BILL"
+                  ? "Existing policies are never changed by a commission bill."
+                  : "Every change is saved with full history."}{" "}
+                It runs as one transaction: if anything fails, nothing is changed.
+              </span>
+            </>
           }
           confirmLabel="Apply import"
           disabled={busy || pending > 0}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, ScrollText } from "lucide-react";
+import { FileSpreadsheet, FileText, Plus, ScrollText } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/admin";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/primitives";
@@ -7,19 +7,11 @@ import { EmptyState, PageHeader, Pagination } from "@/components/ui/misc";
 import { FilterBar } from "@/components/filter-bar";
 import { PoliciesTable, type PolicyRow } from "@/components/policies/policies-table";
 import { buildHref, pageParam, sanitizeSearch } from "@/lib/utils/search";
-import { addMonths, currentMonthIso } from "@/lib/utils/format";
 import { PAYMENT_MODES } from "@/lib/utils/normalize";
+import { applyPolicyFilters, describePolicyFilters, pickPolicyFilters } from "@/lib/services/policy-filters";
 
 export const metadata = { title: "Policy Master" };
 const PAGE_SIZE = 25;
-
-const SORTS: Record<string, { column: string; ascending: boolean }> = {
-  fup: { column: "first_unpaid_premium", ascending: true },
-  number: { column: "policy_number", ascending: true },
-  name: { column: "policyholder_name", ascending: true },
-  doc: { column: "date_of_commencement", ascending: false },
-  premium: { column: "premium_amount", ascending: false },
-};
 
 export default async function PoliciesPage({
   searchParams,
@@ -30,28 +22,18 @@ export default async function PoliciesPage({
   const { supabase } = await requireAdmin();
   const q = sanitizeSearch(sp.q);
   const page = pageParam(sp.page);
-  const month = currentMonthIso();
-  const sort = SORTS[sp.sort ?? "name"] ?? SORTS.name;
+  const filters = pickPolicyFilters(sp);
+  const exportQuery = buildHref("", { ...filters }).replace(/^\?/, "");
 
-  let query = supabase
-    .from("policies")
-    .select(
-      "id, policy_number, agency_code, policyholder_name, customer_id, plan_term_premium_term, sum_assured, payment_mode, premium_amount, first_unpaid_premium, date_of_commencement",
-      { count: "exact" },
-    )
-    .order(sort.column, { ascending: sort.ascending, nullsFirst: false })
-    .order("policy_number")
-    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
-
-  if (q) query = /^\d+$/.test(q) ? query.ilike("policy_number", `%${q}%`) : query.ilike("policyholder_name", `%${q}%`);
-  if (sp.mode && (PAYMENT_MODES as string[]).includes(sp.mode)) query = query.eq("payment_mode", sp.mode);
-  if (sp.agency && /^[0-9A-Z]{4,12}$/.test(sp.agency)) query = query.eq("agency_code", sp.agency);
-  if (sp.linked === "no") query = query.is("customer_id", null);
-  if (sp.fup === "overdue") query = query.lt("first_unpaid_premium", month);
-  if (sp.fup === "this") query = query.eq("first_unpaid_premium", month);
-  if (sp.fup === "next") query = query.eq("first_unpaid_premium", addMonths(month, 1));
-  if (sp.fup === "later") query = query.gt("first_unpaid_premium", addMonths(month, 1));
-  if (sp.fup === "none") query = query.is("first_unpaid_premium", null);
+  const query = applyPolicyFilters(
+    supabase
+      .from("policies")
+      .select(
+        "id, policy_number, agency_code, policyholder_name, customer_id, plan_term_premium_term, sum_assured, payment_mode, premium_amount, first_unpaid_premium, date_of_commencement",
+        { count: "exact" },
+      ),
+    filters,
+  ).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
 
   const [{ data, count, error }, { data: codes }] = await Promise.all([
     query,
@@ -62,13 +44,25 @@ export default async function PoliciesPage({
     <>
       <PageHeader
         title="Policy Master"
-        description="All policies across your agency codes"
+        description={describePolicyFilters(filters) === "All policies" ? "All policies across your agency codes" : `Filtered: ${describePolicyFilters(filters)}`}
         actions={
-          <Button asChild>
-            <Link href="/policies/new">
-              <Plus /> Add policy
-            </Link>
-          </Button>
+          <>
+            <Button variant="outline" asChild>
+              <a href={`/policies/export?format=xlsx${exportQuery ? `&${exportQuery}` : ""}`} download>
+                <FileSpreadsheet /> Export Excel
+              </a>
+            </Button>
+            <Button variant="outline" asChild>
+              <a href={`/policies/export?format=pdf${exportQuery ? `&${exportQuery}` : ""}`} download>
+                <FileText /> Export PDF
+              </a>
+            </Button>
+            <Button asChild>
+              <Link href="/policies/new">
+                <Plus /> Add policy
+              </Link>
+            </Button>
+          </>
         }
       />
       <Card className="overflow-hidden">

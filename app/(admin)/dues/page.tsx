@@ -18,7 +18,8 @@ const RANGES: Record<string, { label: string; from?: number; to?: number }> = {
   overdue: { label: "Overdue", to: -1 },
   this: { label: "This month", from: 0, to: 0 },
   next: { label: "Next month", from: 1, to: 1 },
-  "3m": { label: "Overdue + next 3 months", to: 3 },
+  "3m": { label: "This + next 2 months", from: 0, to: 2 },
+  all: { label: "Overdue + next 3 months", to: 3 },
 };
 
 export default async function DuesPage({

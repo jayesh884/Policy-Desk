@@ -11,6 +11,14 @@ export function formatINR(value: number | string | null | undefined, whole = fal
   return (whole ? inrWhole : inr).format(n);
 }
 
+/** Large rupee amounts in Indian short form: ₹1.35 Cr, ₹4.20 L. Smaller values unchanged. */
+export function formatINRCompact(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
+  if (Math.abs(value) >= 1e7) return `₹${(value / 1e7).toFixed(2)} Cr`;
+  if (Math.abs(value) >= 1e5) return `₹${(value / 1e5).toFixed(2)} L`;
+  return inrWhole.format(value);
+}
+
 export function formatNumber(value: number | null | undefined): string {
   return value === null || value === undefined ? "—" : num.format(value);
 }

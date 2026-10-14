@@ -10,8 +10,11 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  devIndicators: { position: "bottom-right" },
-  serverExternalPackages: ["unpdf", "nodemailer"],
+  // Lets a production build run alongside "next dev" without sharing the .next folder.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
+  // The floating dev badge overlapped the mobile bottom navigation; build errors still show as an overlay.
+  devIndicators: false,
+  serverExternalPackages: ["unpdf", "jspdf", "jspdf-autotable"],
   experimental: {
     serverActions: {
       // Vercel caps request bodies at 4.5 MB; uploads are validated to 4 MB in lib/importers/file-validation.ts.

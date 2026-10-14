@@ -10,6 +10,8 @@ import { formatDateTime, formatMonth } from "@/lib/utils/format";
 import { buildHref, pageParam } from "@/lib/utils/search";
 import { ReviewActions } from "@/components/imports/review-actions";
 import { ReviewRecords, type StagingRow } from "@/components/imports/review-records";
+import { ImpactSummary, impactSentence } from "@/components/imports/impact-summary";
+import { computeImpact, type ImpactRow } from "@/lib/services/import-impact";
 import type { FileIssue } from "@/lib/importers/types";
 import { cn } from "@/lib/utils/cn";
 
@@ -28,14 +30,31 @@ export default async function ImportReviewPage({
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const { supabase } = await requireAdmin();
 
-  const { data: batch } = await supabase.from("import_batches").select("*").eq("id", id).maybeSingle();
+  const page = pageParam(sp.page);
+  const recordsQuery = (view: string) => {
+    let q = supabase
+      .from("import_staging_records")
+      .select("*", { count: "exact" })
+      .eq("batch_id", id)
+      .order("row_number")
+      .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+    if (view === "pending") q = q.eq("decision", "PENDING");
+    else if (view !== "all" && CLASSIFICATION[view]) q = q.eq("classification", view);
+    return q;
+  };
+
+  // Fetch in parallel; when the view is in the URL the record page can load at the same time.
+  const [{ data: batch }, { data: all }, explicit] = await Promise.all([
+    supabase.from("import_batches").select("*").eq("id", id).maybeSingle(),
+    supabase
+      .from("import_staging_records")
+      .select("classification, decision, action, proposed_changes, create_policy:normalized_values->create_policy")
+      .eq("batch_id", id)
+      .limit(10000),
+    sp.view ? recordsQuery(sp.view) : Promise.resolve(null),
+  ]);
   if (!batch) notFound();
 
-  const { data: all } = await supabase
-    .from("import_staging_records")
-    .select("classification, decision")
-    .eq("batch_id", id)
-    .limit(10000);
   const byClass = new Map<string, number>();
   let pending = 0;
   for (const r of all ?? []) {
@@ -44,19 +63,9 @@ export default async function ImportReviewPage({
   }
 
   const staged = batch.status === "STAGED";
-  const defaultView = staged && pending > 0 ? "pending" : "all";
-  const view = sp.view ?? defaultView;
-  const page = pageParam(sp.page);
-
-  let q = supabase
-    .from("import_staging_records")
-    .select("*", { count: "exact" })
-    .eq("batch_id", id)
-    .order("row_number")
-    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
-  if (view === "pending") q = q.eq("decision", "PENDING");
-  else if (view !== "all" && CLASSIFICATION[view]) q = q.eq("classification", view);
-  const { data: records, count } = await q;
+  const impact = computeImpact((all ?? []) as ImpactRow[]);
+  const view = sp.view ?? (staged && pending > 0 ? "pending" : "all");
+  const { data: records, count } = explicit ?? (await recordsQuery(view));
 
   const issues = ((batch.summary as { issues?: FileIssue[] })?.issues ?? []) as FileIssue[];
   const applied = (batch.summary as { applied?: Record<string, number> })?.applied;
@@ -150,6 +159,8 @@ export default async function ImportReviewPage({
         </Card>
       )}
 
+      {staged && <ImpactSummary impact={impact} importType={batch.import_type} />}
+
       <div className="mb-4 grid grid-cols-3 gap-2 sm:grid-cols-5 2xl:grid-cols-9">
         {summary.map((s) => (
           <div
@@ -183,6 +194,7 @@ export default async function ImportReviewPage({
           pending={pending}
           importType={batch.import_type}
           classCounts={Object.fromEntries(byClass)}
+          impactText={impactSentence(impact, batch.import_type)}
         />
       )}
 

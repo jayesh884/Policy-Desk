@@ -1,14 +1,14 @@
 import { requireAdmin } from "@/lib/auth/admin";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/primitives";
 import { PageHeader } from "@/components/ui/misc";
-import { AgencyCodes, ProfileForm, SmtpTest } from "@/components/settings/settings-forms";
+import { AgencyCodes, ProfileForm } from "@/components/settings/settings-forms";
+import { AGENT, formatPhone } from "@/lib/agent-profile";
 
 export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const { supabase, fullName, email } = await requireAdmin();
   const { data: codes } = await supabase.from("agency_codes").select("code, label, is_active").order("code");
-  const smtpConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD && process.env.SMTP_FROM);
 
   return (
     <>
@@ -35,10 +35,17 @@ export default async function SettingsPage() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Email (OTP) delivery</CardTitle>
+            <CardTitle>Agent profile</CardTitle>
+            <CardDescription>Shown on your portfolio website, PDF exports and WhatsApp messages.</CardDescription>
           </CardHeader>
           <CardContent>
-            <SmtpTest configured={smtpConfigured} />
+            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+              <div><dt className="text-xs text-slate-500">Name</dt><dd className="font-medium">{AGENT.name}</dd></div>
+              <div><dt className="text-xs text-slate-500">Designation</dt><dd className="font-medium">{AGENT.designation}</dd></div>
+              <div><dt className="text-xs text-slate-500">Phone</dt><dd className="font-medium">{AGENT.phones.map(formatPhone).join(" · ")}</dd></div>
+              <div><dt className="text-xs text-slate-500">Email</dt><dd className="font-medium break-all">{AGENT.email}</dd></div>
+            </dl>
+            <p className="mt-3 text-xs text-slate-400">To change these, edit lib/agent-profile.ts.</p>
           </CardContent>
         </Card>
         <Card>

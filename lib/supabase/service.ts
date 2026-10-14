@@ -4,7 +4,7 @@ import { env } from "@/lib/env";
 
 /**
  * Service-role client. Bypasses RLS — use ONLY in server code paths that
- * perform their own authorization (customer portal session checks, OTP,
+ * perform their own authorization (customer portal sign-in and sessions,
  * rate limiting). Never import this from a Client Component.
  */
 export function createServiceClient() {

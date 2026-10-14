@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   Area,
   AreaChart,
@@ -75,7 +76,7 @@ export function FupByMonthChart({ data, currentMonth }: { data: { month: string;
   if (!data.length) return <Empty text="No F.U.P. data yet" />;
   const kind = (m: string) => (m < currentMonth ? "overdue" : m === currentMonth ? "current" : "upcoming");
   return (
-    <div className="h-56 w-full min-w-0 sm:h-64">
+    <div className="h-56 w-full min-w-0 sm:h-64 xl:h-[340px]">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 10, right: 4, left: -20, bottom: 0 }} barCategoryGap="22%">
           <defs>
@@ -124,64 +125,82 @@ export function FupByMonthChart({ data, currentMonth }: { data: { month: string;
 
 /* ───────────────────────── Payment modes (donut) ───────────────────────── */
 export function ModeChart({ data }: { data: { mode: string; count: number }[] }) {
+  // Hover/tap highlights a slice and shows its numbers in the centre (no floating tooltip
+  // covering the label or the legend).
+  const [active, setActive] = useState<number | null>(null);
   if (!data.length) return <Empty text="No policies yet" />;
   const total = data.reduce((a, d) => a + d.count, 0);
+  const sel = active !== null ? data[active] : null;
+  const pctOf = (n: number) => Math.round((n / total) * 100);
+
   return (
-    <div className="flex min-w-0 flex-col items-center gap-6 sm:flex-row xl:flex-col 2xl:flex-row">
-      <div className="relative h-44 w-44 shrink-0">
+    <div className="flex min-w-0 flex-col items-center gap-5 sm:flex-row sm:items-center xl:flex-col">
+      <div className="relative h-48 w-48 shrink-0" onMouseLeave={() => setActive(null)}>
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
               data={data}
               dataKey="count"
               nameKey="mode"
-              innerRadius="68%"
+              innerRadius="70%"
               outerRadius="100%"
               paddingAngle={3}
               cornerRadius={6}
               stroke="none"
               animationDuration={500}
+              onMouseEnter={(_, i) => setActive(i)}
+              onClick={(_, i) => setActive((cur) => (cur === i ? null : i))}
             >
               {data.map((d, i) => (
-                <Cell key={d.mode} fill={PALETTE[i % PALETTE.length]} />
+                <Cell
+                  key={d.mode}
+                  fill={PALETTE[i % PALETTE.length]}
+                  opacity={active === null || active === i ? 1 : 0.28}
+                  style={{ transition: "opacity 150ms", cursor: "pointer", outline: "none" }}
+                />
               ))}
             </Pie>
-            <Tooltip
-              content={(p) => (
-                <ChartTooltip
-                  {...(p as unknown as TipProps)}
-                  title={() => "Payment mode"}
-                  rows={(pl) => [
-                    {
-                      color: String(pl[0].payload?.fill ?? PALETTE[0]),
-                      name: String(pl[0].name),
-                      value: `${pl[0].value} (${Math.round((Number(pl[0].value) / total) * 100)}%)`,
-                    },
-                  ]}
-                />
-              )}
-            />
           </PieChart>
         </ResponsiveContainer>
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="tabular text-2xl font-bold leading-none text-slate-900">{total}</span>
-          <span className="mt-1 text-[11px] font-medium text-slate-500">policies</span>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
+          {sel ? (
+            <>
+              <span className="tabular text-2xl font-bold leading-none text-slate-900">{sel.count}</span>
+              <span className="mt-1 text-[12px] font-semibold" style={{ color: PALETTE[active! % PALETTE.length] }}>
+                {sel.mode}
+              </span>
+              <span className="text-[11px] text-slate-500">{pctOf(sel.count)}% of policies</span>
+            </>
+          ) : (
+            <>
+              <span className="tabular text-2xl font-bold leading-none text-slate-900">{total}</span>
+              <span className="mt-1 text-[11px] font-medium text-slate-500">policies</span>
+            </>
+          )}
         </div>
       </div>
-      <ul className="w-full min-w-0 space-y-3">
+      <ul className="w-full min-w-0 space-y-1" onMouseLeave={() => setActive(null)}>
         {data.map((d, i) => {
-          const pct = Math.round((d.count / total) * 100);
+          const pct = pctOf(d.count);
           return (
-            <li key={d.mode} className="min-w-0">
-              <div className="flex min-w-0 items-center gap-2 text-[13px]">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: PALETTE[i % PALETTE.length] }} />
-                <span className="min-w-0 flex-1 truncate font-medium text-slate-700">{d.mode}</span>
-                <span className="tabular font-semibold text-slate-900">{d.count}</span>
-                <span className="tabular w-9 shrink-0 text-right text-xs text-slate-400">{pct}%</span>
-              </div>
-              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                <div className="h-full rounded-full" style={{ width: `${pct}%`, background: PALETTE[i % PALETTE.length] }} />
-              </div>
+            <li key={d.mode}>
+              <button
+                type="button"
+                onMouseEnter={() => setActive(i)}
+                onFocus={() => setActive(i)}
+                onBlur={() => setActive(null)}
+                className={`w-full rounded-lg px-2 py-1.5 text-left transition-colors ${active === i ? "bg-slate-50" : ""}`}
+              >
+                <span className="flex items-center gap-2 text-[13px]">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: PALETTE[i % PALETTE.length] }} />
+                  <span className="flex-1 whitespace-nowrap font-medium text-slate-700">{d.mode}</span>
+                  <span className="tabular font-semibold text-slate-900">{d.count}</span>
+                  <span className="tabular w-10 shrink-0 text-right text-xs text-slate-400">{pct}%</span>
+                </span>
+                <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-100">
+                  <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: PALETTE[i % PALETTE.length] }} />
+                </span>
+              </button>
             </li>
           );
         })}
@@ -189,7 +208,6 @@ export function ModeChart({ data }: { data: { mode: string; count: number }[] })
     </div>
   );
 }
-
 /* ───────────────────────── Commission trend (area) ───────────────────────── */
 export function CommissionChart({ data }: { data: { month: string; premium: number; commission: number }[] }) {
   if (!data.length) return <Empty text="No commission bills imported yet" />;

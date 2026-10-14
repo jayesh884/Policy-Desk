@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, History, Pencil, ReceiptIndianRupee, FileText } from "lucide-react";
+import { AlertTriangle, BellRing, History, Pencil, ReceiptIndianRupee, FileText } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/admin";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Table, TBody, TD, TH, THead, TR } from "@/components/ui/primitives";
@@ -11,6 +11,10 @@ import { formatDate, formatDateTime, formatINR, formatMonth } from "@/lib/utils/
 import { dueDateFromFup } from "@/lib/utils/normalize";
 import { FIELD_LABEL, FLAG_LABEL } from "@/lib/constants";
 import { displayFieldValue } from "@/lib/utils/display";
+import { ShareActions } from "@/components/share-actions";
+import { UpdateFupButton } from "@/components/policies/update-fup-button";
+import { FupRequestActions } from "@/components/policies/fup-request-actions";
+import { policyShareText, whatsappLink } from "@/lib/services/share-text";
 
 export const metadata = { title: "Policy" };
 
@@ -19,10 +23,10 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const { supabase } = await requireAdmin();
 
-  const { data: p } = await supabase.from("policies").select("*, customers(id, full_name)").eq("id", id).maybeSingle();
+  const { data: p } = await supabase.from("policies").select("*, customers(id, full_name, mobile_number, date_of_birth)").eq("id", id).maybeSingle();
   if (!p) notFound();
 
-  const [{ data: history }, { data: dues }, { data: commissions }] = await Promise.all([
+  const [{ data: history }, { data: dues }, { data: commissions }, { data: pendingReq }] = await Promise.all([
     supabase
       .from("policy_update_history")
       .select("id, field_name, previous_value, new_value, updated_at, update_reason, source_import_id")
@@ -43,9 +47,15 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
       .eq("policy_number", p.policy_number)
       .order("due_date", { ascending: false })
       .limit(36),
+    supabase
+      .from("fup_update_requests")
+      .select("id, from_fup, to_fup, payment_date, note, created_at")
+      .eq("policy_id", id)
+      .eq("status", "PENDING")
+      .maybeSingle(),
   ]);
 
-  const customer = p.customers as { id: string; full_name: string } | null;
+  const customer = p.customers as { id: string; full_name: string; date_of_birth: string | null } | null;
   const nextDue = dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement);
 
   return (
@@ -56,6 +66,12 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
         description={`${p.policyholder_name} · Agency ${p.agency_code}`}
         actions={
           <>
+            <UpdateFupButton policyId={p.id} fup={p.first_unpaid_premium} mode={p.payment_mode} doc={p.date_of_commencement} />
+            <ShareActions
+              text={policyShareText(p)}
+              whatsappHref={whatsappLink(policyShareText(p), (p.customers as { mobile_number?: string | null } | null)?.mobile_number)}
+              pdfHref={customer ? `/customers/${customer.id}/export` : undefined}
+            />
             <LinkCustomerDialog policyId={p.id} holderName={p.policyholder_name} linked={!!customer} />
             <Button variant="outline" asChild>
               <Link href={`/policies/${p.id}/edit`}>
@@ -65,6 +81,19 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
           </>
         }
       />
+
+      {pendingReq && (
+        <Card className="mb-4 flex flex-col gap-3 border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 sm:flex-row sm:items-center">
+          <BellRing className="h-5 w-5 shrink-0 text-amber-600" />
+          <span className="flex-1">
+            The customer reported this premium as paid on {formatDateTime(pendingReq.created_at)}
+            {pendingReq.payment_date ? ` (payment date ${formatDate(pendingReq.payment_date)})` : ""}
+            {pendingReq.note ? ` — “${pendingReq.note}”` : ""}. Approve to move F.U.P. {formatMonth(pendingReq.from_fup)} →{" "}
+            <strong>{formatMonth(pendingReq.to_fup)}</strong>.
+          </span>
+          <FupRequestActions requestId={pendingReq.id} label={`${p.policy_number}: ${formatMonth(pendingReq.to_fup)}`} />
+        </Card>
+      )}
 
       {!customer && (
         <Card className="mb-4 flex items-start gap-3 border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
@@ -90,6 +119,7 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
                   "Not linked"
                 )}
               </Field>
+              <Field label="Date of birth">{formatDate(customer?.date_of_birth)}</Field>
               <Field label="Agency code">{p.agency_code}</Field>
               <Field label="Plan/T/PT">{p.plan_term_premium_term ?? "—"}</Field>
               <Field label="Plan · Term · PPT">

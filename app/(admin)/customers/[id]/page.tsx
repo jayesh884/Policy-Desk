@@ -8,6 +8,8 @@ import { EmptyState, Field, PageHeader } from "@/components/ui/misc";
 import { FupBadge } from "@/components/policies/fup-badge";
 import { MergeCustomerDialog } from "@/components/customers/merge-dialog";
 import { formatDate, formatINR } from "@/lib/utils/format";
+import { ShareActions } from "@/components/share-actions";
+import { customerShareText, whatsappLink, type SharePolicy } from "@/lib/services/share-text";
 
 export const metadata = { title: "Customer" };
 
@@ -20,13 +22,16 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
     supabase.from("customers").select("*").eq("id", id).maybeSingle(),
     supabase
       .from("policies")
-      .select("id, policy_number, agency_code, plan_term_premium_term, sum_assured, payment_mode, premium_amount, first_unpaid_premium, date_of_commencement")
+      .select(
+        "id, policy_number, agency_code, policyholder_name, plan_term_premium_term, sum_assured, payment_mode, premium_amount, first_unpaid_premium, date_of_commencement, maturity_date, policy_status",
+      )
       .eq("customer_id", id)
       .order("date_of_commencement", { ascending: true }),
   ]);
   if (!c) notFound();
 
   const totalSA = (policies ?? []).reduce((a, p) => a + Number(p.sum_assured ?? 0), 0);
+  const shareText = customerShareText(c, (policies ?? []) as SharePolicy[]);
 
   return (
     <>
@@ -49,6 +54,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
         }
         actions={
           <>
+            <ShareActions text={shareText} whatsappHref={whatsappLink(shareText, c.mobile_number)} pdfHref={`/customers/${c.id}/export`} />
             <MergeCustomerDialog sourceId={c.id} sourceName={c.full_name} />
             <Button asChild>
               <Link href={`/customers/${c.id}/edit`}>

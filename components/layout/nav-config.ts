@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Users,
   FolderClock,
+  BellRing,
   type LucideIcon,
 } from "lucide-react";
 
@@ -42,6 +43,7 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
   {
     title: "Records",
     items: [
+      { href: "/fup-requests", label: "Customer Updates", icon: BellRing },
       { href: "/fup-history", label: "F.U.P. History", icon: History },
       { href: "/audit-logs", label: "Audit Logs", icon: ListChecks },
       { href: "/portal-access", label: "Portal Access", icon: ShieldCheck },

@@ -19,14 +19,16 @@ secure read-only portal.
 | Imports | Excel Master, Premium Due List PDF, Commission Bill PDF → staging → review (old vs new, conflicts) → atomic apply. CSV report, original file kept |
 | Upcoming Dues | Policies by F.U.P. with due date (F.U.P. month + D.O.C. day), arrears from latest due list |
 | History & audit | Field-level policy history (old → new, source import, user, reason) and audit log of admin + portal events |
-| Customer portal | Policy number + DOB → 6-digit **email OTP over SMTP** → session limited to that customer's policies |
+| Customer portal | Policy number + date of birth → session limited to that customer's policies (only customers enabled in Portal Access; rate-limited) |
+| Portfolio site | Public home page `/` with services, experience, contact and Customer / Agent login (edit `lib/agent-profile.ts`) |
+| Exports | Customer PDF statement, copy/WhatsApp share, Policy Master export to Excel & PDF with current filters |
 | Mobile | Fixed bottom navigation (Home, Customers, Policies, Imports, More), safe-area padding, card layouts for tables, bottom-sheet dialogs |
 
 ## 2. Tech stack
 
 Next.js 15 (App Router, Server Components, Server Actions, Route Handlers) · TypeScript (strict) · Supabase Postgres + Auth +
 Storage · Tailwind CSS 3 · shadcn/ui-style components on Radix · Lucide · React Hook Form + Zod · TanStack Table · Recharts ·
-SheetJS (Excel/CSV) · unpdf/pdf.js (PDF text with positions) · Nodemailer (SMTP OTP).
+SheetJS (Excel/CSV) · unpdf/pdf.js (PDF text with positions) · jsPDF + autotable (PDF exports).
 
 **Node.js 22 or newer is required** (Supabase JS and unpdf require it; Vercel uses Node 22 by default). `.node-version` pins 22.
 
@@ -36,12 +38,12 @@ SheetJS (Excel/CSV) · unpdf/pdf.js (PDF text with positions) · Nodemailer (SMT
 app/
   (admin)/            dashboard, customers, policies, imports, dues, fup-history, audit-logs, portal-access, settings, more
   login/              agent sign-in (Supabase Auth, email + password)
-  portal/             customer portal (policy no. + DOB → email OTP → policies)
+  portal/             customer portal (policy no. + DOB → policies)
 components/           ui/ (design system), layout/ (sidebar + bottom nav), customers/, policies/, imports/, dashboard/
 lib/
   importers/          excel-master.ts, premium-due-list.ts, commission-bill.ts, pdf-text.ts, file-validation.ts
   services/           reconcile.ts (classification engine), imports.ts (staging), audit, rate-limit, mailer
-  auth/               admin guard, customer session + OTP hashing
+  auth/               admin guard, customer sessions
   supabase/           server (RLS, user session) and service-role clients
   validations/        Zod schemas
   utils/              normalization, formatting
@@ -67,16 +69,13 @@ tests/                parser tests + end-to-end import test on PGlite (npm test)
    ```
    Only users in `admin_users` can read or change any data (enforced by RLS).
 4. **Disable public sign-ups**: Authentication → Providers → Email → turn off "Allow new users to sign up".
-5. **Environment**: `cp .env.example .env.local` and fill in values (see comments in the file).
-   - `CUSTOMER_OTP_SECRET`: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`
-   - SMTP: for Gmail use `smtp.gmail.com:587`, `SMTP_SECURE=false`, and a Google **App Password** (2-step verification
-     must be on). Any SMTP provider works (Zoho, Outlook, Brevo, Amazon SES…).
+5. **Environment**: `cp .env.example .env.local` and fill in the three Supabase values (URL, publishable key, secret key).
 6. Install and run:
    ```bash
    npm install
    npm run dev        # http://localhost:3000
    ```
-7. Sign in at `/login`, open **Settings → Send test email** to confirm SMTP works.
+7. Sign in at `/login` (email or username). Your public portfolio is at `/`; edit your details in `lib/agent-profile.ts`.
 
 ## 5. First data load
 
@@ -127,11 +126,10 @@ Invalid, Conflict, Review.
 
 ## 7. Customer portal security
 
-- Step 1: policy number + DOB. The response is identical whether or not the details match (no account enumeration).
-- Step 2: a 6-digit code is emailed **only** to the address the agent confirmed in Portal Access. Codes are HMAC-hashed,
-  expire in 10 minutes, allow 5 attempts, and at most 3 codes per customer per 15 minutes.
-- Rate limits (Postgres-backed, work across serverless instances): sign-in start 10 / 15 min per IP and 5 per policy;
-  verification 20 / 15 min per IP; agent login 10 / 15 min per IP and 5 per email.
+- Sign-in: policy number + date of birth (OTP was removed by the agent's choice). Anyone who knows both can view that
+  customer's policies, so only customers switched on in **Portal Access** can sign in, and every failure shows the same message.
+- Rate limits (Postgres-backed, work across serverless instances): customer sign-in 10 / 15 min per IP and 5 per policy
+  number; agent login 10 / 15 min per IP and 5 per email/username.
 - Session: random 256-bit token in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie scoped to `/portal`, stored hashed,
   2-hour lifetime, revoked on logout or when the agent turns access off. No identifiers in URLs.
 - Portal data is read server-side, filtered by the session's customer id only.
@@ -141,7 +139,7 @@ Invalid, Conflict, Review.
 1. Push the repository to GitHub (the `.gitignore` excludes `.env*`, PDFs and Excel files).
 2. Vercel → *New Project* → import the repo. Framework: Next.js. Node.js version: 22.x.
 3. Add every variable from `.env.example` in Project → Settings → Environment Variables (Production + Preview).
-   `SUPABASE_SERVICE_ROLE_KEY`, `CUSTOMER_OTP_SECRET` and SMTP values must **not** have the `NEXT_PUBLIC_` prefix.
+   `SUPABASE_SERVICE_ROLE_KEY` must **not** have the `NEXT_PUBLIC_` prefix.
 4. Deploy. In Supabase → Authentication → URL Configuration, set Site URL to the Vercel domain.
 5. Supabase production checklist: enable PITR or daily backups (Pro plan), turn on "Leaked password protection",
    keep sign-ups disabled, enforce SSL, and review *Advisors → Security* (all tables have RLS).
@@ -157,11 +155,10 @@ Upload limit is 4 MB per file (Vercel request limit is 4.5 MB). LIC PDFs and the
 - **Recovery**: restore from Supabase backup/PITR, or `pg_restore --clean -d "$DB_URL" policydesk-YYYY-MM-DD.dump`.
   A wrong import can be corrected field-by-field using the policy history (previous values are recorded).
 - **Retention (suggested)**: keep policies, history and commission entries for the life of the policy + 8 years;
-  purge `customer_otp_challenges` older than 7 days, revoked/expired `customer_sessions` older than 30 days and
+  purge revoked/expired `customer_sessions` older than 30 days and
   `rate_limits` older than 1 day. Example (schedule with Supabase `pg_cron`):
   ```sql
-  delete from public.customer_otp_challenges where created_at < now() - interval '7 days';
-  delete from public.customer_sessions where expires_at < now() - interval '30 days';
+    delete from public.customer_sessions where expires_at < now() - interval '30 days';
   delete from public.rate_limits where window_start < now() - interval '1 day';
   ```
 

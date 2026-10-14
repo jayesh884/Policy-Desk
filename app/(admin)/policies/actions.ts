@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdminAction } from "@/lib/auth/admin";
 import { writeAudit } from "@/lib/services/audit";
 import { policySchema, type PolicyInput } from "@/lib/validations/policy";
-import { parsePlanTerm } from "@/lib/utils/normalize";
+import { nextFupMonth, parsePlanTerm } from "@/lib/utils/normalize";
 import type { ActionResult } from "@/app/(admin)/customers/actions";
 
 const TRACKED = [
@@ -153,6 +153,58 @@ export async function createCustomerForPolicyAction(
     const linked = await linkPolicyCustomerAction(policyId, data.id);
     if (!linked.ok) return linked;
     return { ok: true, data: { id: data.id } };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * Agent confirms one installment was paid: F.U.P. moves forward by the payment mode
+ * (Monthly +1, Quarterly +3, Half-Yearly +6, Yearly +12 months). The next LIC due list
+ * confirms it; an earlier due-list F.U.P. would then be shown as a conflict.
+ */
+export async function markPremiumPaidAction(policyId: string, expectedFup: string): Promise<ActionResult<{ fup: string }>> {
+  try {
+    const ctx = await requireAdminAction();
+    const { data: p } = await ctx.supabase
+      .from("policies")
+      .select("id, customer_id, policy_number, first_unpaid_premium, payment_mode")
+      .eq("id", policyId)
+      .maybeSingle();
+    if (!p) return { ok: false, error: "Policy not found" };
+    if (!p.first_unpaid_premium) return { ok: false, error: "This policy has no F.U.P. to update." };
+    if (p.first_unpaid_premium !== expectedFup) return { ok: false, error: "F.U.P. changed in the meantime. Refresh the page and try again." };
+    const next = nextFupMonth(p.first_unpaid_premium, p.payment_mode);
+    if (!next) return { ok: false, error: "Set the payment mode (Monthly / Quarterly / Half-Yearly / Yearly) before updating F.U.P." };
+
+    const { data: updated, error } = await ctx.supabase
+      .from("policies")
+      .update({ first_unpaid_premium: next, first_unpaid_premium_source: "Updated by agent (premium paid)" })
+      .eq("id", policyId)
+      .eq("first_unpaid_premium", p.first_unpaid_premium)
+      .select("id");
+    if (error) return { ok: false, error: error.message };
+    if (!updated?.length) return { ok: false, error: "F.U.P. changed in the meantime. Refresh the page and try again." };
+
+    await ctx.supabase.from("policy_update_history").insert({
+      policy_id: policyId,
+      customer_id: p.customer_id,
+      field_name: "policy.first_unpaid_premium",
+      previous_value: p.first_unpaid_premium,
+      new_value: next,
+      updated_by: ctx.userId,
+      update_reason: `Premium marked paid by agent (${p.payment_mode} installment)`,
+    });
+    await writeAudit(ctx, "policy.premium_marked_paid", "policy", policyId, {
+      policy_number: p.policy_number,
+      from: p.first_unpaid_premium,
+      to: next,
+      mode: p.payment_mode,
+    });
+    revalidatePath(`/policies/${policyId}`);
+    revalidatePath("/dues");
+    revalidatePath("/dashboard");
+    return { ok: true, data: { fup: next } };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

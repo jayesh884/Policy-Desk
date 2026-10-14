@@ -28,7 +28,7 @@ export function NavigationProgress() {
       const url = new URL(a.href, window.location.href);
       if (url.origin !== window.location.origin) return;
       // Route handlers (file downloads) do not trigger a client navigation.
-      if (/\/(report|file)$/.test(url.pathname)) return;
+      if (/\/(report|file|export)$/.test(url.pathname) || a.hasAttribute("download")) return;
       if (url.pathname === window.location.pathname && url.search === window.location.search) return;
       setActive(true);
     };

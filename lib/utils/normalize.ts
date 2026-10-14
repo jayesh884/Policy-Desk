@@ -191,3 +191,15 @@ export function dueDateFromFup(fupMonth: string | null, doc: string | null): str
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return toIsoDate(y, m, Math.min(day, last));
 }
+
+/** Months between installments for each payment mode (Single premium has none). */
+export const MODE_MONTHS: Record<string, number> = { Monthly: 1, SSS: 1, Quarterly: 3, "Half-Yearly": 6, Yearly: 12 };
+
+/** F.U.P. month after one installment is paid, by payment mode. Null when not applicable. */
+export function nextFupMonth(fupMonth: string | null, mode: string | null): string | null {
+  const step = mode ? MODE_MONTHS[mode] : undefined;
+  if (!fupMonth || !step) return null;
+  const y = Number(fupMonth.slice(0, 4));
+  const m = Number(fupMonth.slice(5, 7)) - 1 + step;
+  return `${y + Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, "0")}-01`;
+}

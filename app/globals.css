@@ -105,6 +105,14 @@
       radial-gradient(at 70% 96%, hsl(262 100% 95%) 0px, transparent 45%);
   }
 
+  .animate-float {
+    animation: float 6s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .animate-float {
+      animation: none;
+    }
+  }
   .animate-fade-in {
     animation: fade-in 0.25s ease both;
   }
@@ -153,5 +161,22 @@
   }
   100% {
     transform: translateX(100%) scaleX(0.3);
+  }
+}
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
   }
 }
