@@ -1,0 +1,119 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Pencil, ScrollText, ShieldCheck, ShieldOff } from "lucide-react";
+import { requireAdmin } from "@/lib/auth/admin";
+import { Button } from "@/components/ui/button";
+import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/components/ui/primitives";
+import { EmptyState, Field, PageHeader } from "@/components/ui/misc";
+import { FupBadge } from "@/components/policies/fup-badge";
+import { MergeCustomerDialog } from "@/components/customers/merge-dialog";
+import { formatDate, formatINR } from "@/lib/utils/format";
+
+export const metadata = { title: "Customer" };
+
+export default async function CustomerDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const { supabase } = await requireAdmin();
+
+  const [{ data: c }, { data: policies }] = await Promise.all([
+    supabase.from("customers").select("*").eq("id", id).maybeSingle(),
+    supabase
+      .from("policies")
+      .select("id, policy_number, agency_code, plan_term_premium_term, sum_assured, payment_mode, premium_amount, first_unpaid_premium, date_of_commencement")
+      .eq("customer_id", id)
+      .order("date_of_commencement", { ascending: true }),
+  ]);
+  if (!c) notFound();
+
+  const totalSA = (policies ?? []).reduce((a, p) => a + Number(p.sum_assured ?? 0), 0);
+
+  return (
+    <>
+      <PageHeader
+        title={c.full_name}
+        back={{ href: "/customers", label: "Customers" }}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            {c.is_active ? <Badge variant="success">Active</Badge> : <Badge variant="neutral">Inactive</Badge>}
+            {c.portal_enabled ? (
+              <Badge variant="info">
+                <ShieldCheck className="h-3 w-3" /> Portal enabled
+              </Badge>
+            ) : (
+              <Badge variant="neutral">
+                <ShieldOff className="h-3 w-3" /> Portal off
+              </Badge>
+            )}
+          </span>
+        }
+        actions={
+          <>
+            <MergeCustomerDialog sourceId={c.id} sourceName={c.full_name} />
+            <Button asChild>
+              <Link href={`/customers/${c.id}/edit`}>
+                <Pencil /> Edit
+              </Link>
+            </Button>
+          </>
+        }
+      />
+
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Card>
+          <CardHeader>
+            <CardTitle>Contact details</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid gap-4">
+              <Field label="Date of birth">{formatDate(c.date_of_birth)}</Field>
+              <Field label="Mobile">{c.mobile_number ?? "—"}</Field>
+              <Field label="Email">{c.email ?? "—"}</Field>
+              <Field label="Address">{c.address ?? "—"}</Field>
+            </dl>
+            <Button variant="outline" size="sm" className="mt-5 w-full" asChild>
+              <Link href={`/portal-access?q=${encodeURIComponent(c.full_name)}`}>Manage portal access</Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card className="xl:col-span-2">
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <div>
+              <CardTitle>Policies ({policies?.length ?? 0})</CardTitle>
+              {totalSA > 0 && <p className="mt-1 text-sm text-muted-foreground">Total sum assured {formatINR(totalSA, true)}</p>}
+            </div>
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/policies/new?customer=${c.id}`}>Add policy</Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="px-0 md:px-0">
+            {policies?.length ? (
+              <ul className="divide-y border-t">
+                {policies.map((p) => (
+                  <li key={p.id}>
+                    <Link href={`/policies/${p.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-muted/50 md:px-5">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent text-primary">
+                        <ScrollText className="h-[18px] w-[18px]" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="tabular font-medium">{p.policy_number}</p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          Plan {p.plan_term_premium_term ?? "—"} · SA {formatINR(p.sum_assured, true)} · {p.payment_mode ?? "—"}{" "}
+                          {formatINR(p.premium_amount)} · Agency {p.agency_code}
+                        </p>
+                      </div>
+                      <FupBadge fup={p.first_unpaid_premium} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState icon={ScrollText} title="No policies linked" className="border-t" />
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </>
+  );
+}

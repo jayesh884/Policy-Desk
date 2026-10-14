@@ -1,0 +1,283 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AlertTriangle, History, Pencil, ReceiptIndianRupee, FileText } from "lucide-react";
+import { requireAdmin } from "@/lib/auth/admin";
+import { Button } from "@/components/ui/button";
+import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Table, TBody, TD, TH, THead, TR } from "@/components/ui/primitives";
+import { EmptyState, Field, PageHeader } from "@/components/ui/misc";
+import { FupBadge } from "@/components/policies/fup-badge";
+import { LinkCustomerDialog } from "@/components/policies/link-customer-dialog";
+import { formatDate, formatDateTime, formatINR, formatMonth } from "@/lib/utils/format";
+import { dueDateFromFup } from "@/lib/utils/normalize";
+import { FIELD_LABEL, FLAG_LABEL } from "@/lib/constants";
+import { displayFieldValue } from "@/lib/utils/display";
+
+export const metadata = { title: "Policy" };
+
+export default async function PolicyDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const { supabase } = await requireAdmin();
+
+  const { data: p } = await supabase.from("policies").select("*, customers(id, full_name)").eq("id", id).maybeSingle();
+  if (!p) notFound();
+
+  const [{ data: history }, { data: dues }, { data: commissions }] = await Promise.all([
+    supabase
+      .from("policy_update_history")
+      .select("id, field_name, previous_value, new_value, updated_at, update_reason, source_import_id")
+      .eq("policy_id", id)
+      .order("updated_at", { ascending: false })
+      .limit(100),
+    supabase
+      .from("premium_due_entries")
+      .select("id, due_month, fup, flag, installment_premium, installments_due, total_premium, import_batch_id")
+      .eq("agency_code", p.agency_code)
+      .eq("policy_number", p.policy_number)
+      .order("due_month", { ascending: false })
+      .limit(24),
+    supabase
+      .from("commission_entries")
+      .select("id, due_date, adjustment_date, premium, commission, reporting_period, batch_label, import_batch_id")
+      .eq("agency_code", p.agency_code)
+      .eq("policy_number", p.policy_number)
+      .order("due_date", { ascending: false })
+      .limit(36),
+  ]);
+
+  const customer = p.customers as { id: string; full_name: string } | null;
+  const nextDue = dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement);
+
+  return (
+    <>
+      <PageHeader
+        title={`Policy ${p.policy_number}`}
+        back={{ href: "/policies", label: "Policy Master" }}
+        description={`${p.policyholder_name} · Agency ${p.agency_code}`}
+        actions={
+          <>
+            <LinkCustomerDialog policyId={p.id} holderName={p.policyholder_name} linked={!!customer} />
+            <Button variant="outline" asChild>
+              <Link href={`/policies/${p.id}/edit`}>
+                <Pencil /> Correct
+              </Link>
+            </Button>
+          </>
+        }
+      />
+
+      {!customer && (
+        <Card className="mb-4 flex items-start gap-3 border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          This policy is not linked to a customer profile, so it is not visible in the customer portal.
+        </Card>
+      )}
+
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Card className="xl:col-span-2">
+          <CardHeader>
+            <CardTitle>Policy details</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-3">
+              <Field label="Policyholder">{p.policyholder_name}</Field>
+              <Field label="Customer">
+                {customer ? (
+                  <Link href={`/customers/${customer.id}`} className="text-primary hover:underline">
+                    {customer.full_name}
+                  </Link>
+                ) : (
+                  "Not linked"
+                )}
+              </Field>
+              <Field label="Agency code">{p.agency_code}</Field>
+              <Field label="Plan/T/PT">{p.plan_term_premium_term ?? "—"}</Field>
+              <Field label="Plan · Term · PPT">
+                {p.plan_number ?? "—"} · {p.policy_term ?? "—"} · {p.premium_paying_term ?? "—"}
+              </Field>
+              <Field label="Date of commencement">{formatDate(p.date_of_commencement)}</Field>
+              <Field label="Maturity date">{formatDate(p.maturity_date)}</Field>
+              <Field label="Sum assured">{formatINR(p.sum_assured, true)}</Field>
+              <Field label="Premium">{formatINR(p.premium_amount)}</Field>
+              <Field label="Mode">{p.payment_mode ?? "—"}</Field>
+              <Field label="Source">
+                <Badge variant="neutral">{p.source.replace(/_/g, " ").toLowerCase()}</Badge>
+              </Field>
+              {p.policy_status && (
+                <Field label="Status">
+                  <Badge variant="success">{p.policy_status}</Badge>
+                </Field>
+              )}
+              <Field label="Last updated">{formatDateTime(p.updated_at)}</Field>
+            </dl>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Premium due</CardTitle>
+            <CardDescription>Based on stored F.U.P. and latest LIC due list</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid gap-4">
+              <Field label="F.U.P.">
+                {p.policy_status === "No premium due" && !p.first_unpaid_premium ? (
+                  <Badge variant="success">No premium due</Badge>
+                ) : (
+                  <FupBadge fup={p.first_unpaid_premium} />
+                )}
+                {p.first_unpaid_premium_source && (
+                  <span className="ml-2 text-xs text-muted-foreground">source: {p.first_unpaid_premium_source}</span>
+                )}
+              </Field>
+              <Field label="Next due date (F.U.P. month, D.O.C. day)">{formatDate(nextDue)}</Field>
+              <Field label="Latest due list">
+                {p.due_list_month ? (
+                  <>
+                    {formatMonth(p.due_list_month)} · {p.due_list_installments ?? "—"} installment(s) ·{" "}
+                    {formatINR(p.due_list_total_premium)}
+                    {p.due_list_flag && (
+                      <Badge variant="info" className="ml-2">
+                        {FLAG_LABEL[p.due_list_flag] ?? p.due_list_flag}
+                      </Badge>
+                    )}
+                  </>
+                ) : (
+                  "Not in any imported due list"
+                )}
+              </Field>
+            </dl>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="mt-4">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <History className="h-4 w-4" /> Update history
+          </CardTitle>
+          <CardDescription>Every change with its source and reason</CardDescription>
+        </CardHeader>
+        <CardContent className="px-0 md:px-0">
+          {history?.length ? (
+            <Table>
+              <THead>
+                <TR>
+                  <TH>When</TH>
+                  <TH>Field</TH>
+                  <TH>Old</TH>
+                  <TH>New</TH>
+                  <TH>Reason / source</TH>
+                </TR>
+              </THead>
+              <TBody>
+                {history.map((h) => (
+                  <TR key={h.id}>
+                    <TD className="whitespace-nowrap text-muted-foreground">{formatDateTime(h.updated_at)}</TD>
+                    <TD className="whitespace-nowrap font-medium">{FIELD_LABEL[h.field_name] ?? h.field_name}</TD>
+                    <TD className="tabular text-muted-foreground">{displayFieldValue(h.field_name, h.previous_value)}</TD>
+                    <TD className="tabular">{displayFieldValue(h.field_name, h.new_value)}</TD>
+                    <TD className="min-w-[220px] text-muted-foreground">
+                      {h.source_import_id ? (
+                        <Link href={`/imports/${h.source_import_id}`} className="text-primary hover:underline">
+                          {h.update_reason}
+                        </Link>
+                      ) : (
+                        h.update_reason
+                      )}
+                    </TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          ) : (
+            <EmptyState icon={History} title="No changes recorded yet" className="border-t" />
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="mt-4 grid gap-4 xl:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <FileText className="h-4 w-4" /> Premium due lists
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-0 md:px-0">
+            {dues?.length ? (
+              <Table>
+                <THead>
+                  <TR>
+                    <TH>Month</TH>
+                    <TH>F.U.P.</TH>
+                    <TH>Flag</TH>
+                    <TH className="text-right">Due</TH>
+                  </TR>
+                </THead>
+                <TBody>
+                  {dues.map((d) => (
+                    <TR key={d.id}>
+                      <TD>
+                        <Link href={`/imports/${d.import_batch_id}`} className="tabular hover:underline">
+                          {formatMonth(d.due_month)}
+                        </Link>
+                      </TD>
+                      <TD className="tabular">{formatMonth(d.fup)}</TD>
+                      <TD>{d.flag ? FLAG_LABEL[d.flag] ?? d.flag : "—"}</TD>
+                      <TD className="tabular text-right">
+                        {d.installments_due} × {formatINR(d.installment_premium)} = {formatINR(d.total_premium)}
+                      </TD>
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+            ) : (
+              <EmptyState icon={FileText} title="Not in any imported due list" className="border-t" />
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ReceiptIndianRupee className="h-4 w-4" /> Commission entries
+            </CardTitle>
+            <CardDescription>DueDt and Adj.Date as reported; they do not change F.U.P.</CardDescription>
+          </CardHeader>
+          <CardContent className="px-0 md:px-0">
+            {commissions?.length ? (
+              <Table>
+                <THead>
+                  <TR>
+                    <TH>DueDt</TH>
+                    <TH>Adj.Date</TH>
+                    <TH>Bill</TH>
+                    <TH className="text-right">Premium</TH>
+                    <TH className="text-right">Commn.</TH>
+                  </TR>
+                </THead>
+                <TBody>
+                  {commissions.map((c) => (
+                    <TR key={c.id}>
+                      <TD className="tabular">{formatDate(c.due_date)}</TD>
+                      <TD className="tabular">{formatDate(c.adjustment_date)}</TD>
+                      <TD className="whitespace-nowrap">
+                        <Link href={`/imports/${c.import_batch_id}`} className="hover:underline">
+                          {formatMonth(c.reporting_period)} ({c.batch_label})
+                        </Link>
+                      </TD>
+                      <TD className="tabular text-right">{formatINR(c.premium)}</TD>
+                      <TD className="tabular text-right">{formatINR(c.commission)}</TD>
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+            ) : (
+              <EmptyState icon={ReceiptIndianRupee} title="No commission recorded" className="border-t" />
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </>
+  );
+}

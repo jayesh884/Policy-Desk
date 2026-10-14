@@ -1,0 +1,336 @@
+import Link from "next/link";
+import {
+  AlertTriangle,
+  CalendarClock,
+  FileText,
+  FileSpreadsheet,
+  FolderClock,
+  History,
+  IndianRupee,
+  ReceiptIndianRupee,
+  ScrollText,
+  UserPlus,
+  Users,
+} from "lucide-react";
+import { requireAdmin } from "@/lib/auth/admin";
+import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/primitives";
+import { EmptyState, PageHeader, StatCard } from "@/components/ui/misc";
+import { Button } from "@/components/ui/button";
+import { CommissionChart, FupByMonthChart, ModeChart } from "@/components/dashboard/charts";
+import { addMonths, currentMonthIso, formatDateTime, formatINR, formatMonth } from "@/lib/utils/format";
+import { BATCH_STATUS, IMPORT_TYPE_LABEL } from "@/lib/constants";
+import { displayFieldValue } from "@/lib/utils/display";
+import { FupBadge } from "@/components/policies/fup-badge";
+
+export const metadata = { title: "Dashboard" };
+
+interface Stats {
+  total_customers: number;
+  total_policies: number;
+  unlinked_policies: number;
+  overdue_policies: number;
+  due_this_month: number;
+  due_next_month: number;
+  fup_updates_30d: number;
+  imports_awaiting: number;
+  unmatched_staged: number;
+  annualized_premium: number;
+  mode_breakdown: { mode: string; count: number }[];
+  fup_by_month: { month: string; count: number }[];
+  commission_by_month: { month: string; premium: number; commission: number }[];
+}
+
+export default async function DashboardPage() {
+  const { supabase, fullName } = await requireAdmin();
+  const month = currentMonthIso();
+
+  const [statsRes, duesRes, importsRes, historyRes, customersRes] = await Promise.all([
+    supabase.rpc("dashboard_stats"),
+    supabase
+      .from("policies")
+      .select("id, policy_number, policyholder_name, first_unpaid_premium, payment_mode, premium_amount")
+      .lte("first_unpaid_premium", addMonths(month, 1))
+      .order("first_unpaid_premium", { ascending: true })
+      .limit(8),
+    supabase
+      .from("import_batches")
+      .select("id, import_type, original_filename, status, uploaded_at, total_records, reporting_period")
+      .order("uploaded_at", { ascending: false })
+      .limit(5),
+    supabase
+      .from("policy_update_history")
+      .select("id, previous_value, new_value, updated_at, policy_id, policies(policy_number, policyholder_name)")
+      .eq("field_name", "policy.first_unpaid_premium")
+      .order("updated_at", { ascending: false })
+      .limit(6),
+    supabase.from("customers").select("id, full_name, updated_at").order("updated_at", { ascending: false }).limit(5),
+  ]);
+
+  const s = (statsRes.data ?? null) as Stats | null;
+  const firstName = fullName.split(" ")[0];
+
+  return (
+    <>
+      <PageHeader
+        title={`Welcome, ${firstName}`}
+        description="Overview of your customers, policies and imports"
+        actions={
+          <>
+            <Button variant="outline" asChild>
+              <Link href="/customers/new">
+                <UserPlus /> Add customer
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href="/imports/premium-due">
+                <FileText /> Upload due list
+              </Link>
+            </Button>
+          </>
+        }
+      />
+
+      {statsRes.error && (
+        <Card className="mb-6 border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          Could not load statistics: {statsRes.error.message}. Check that the database migration has been applied.
+        </Card>
+      )}
+
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <StatCard label="Customers" value={s?.total_customers ?? "—"} icon={Users} href="/customers" />
+        <StatCard
+          label="Policies"
+          value={s?.total_policies ?? "—"}
+          hint={s?.unlinked_policies ? `${s.unlinked_policies} not linked to a customer` : undefined}
+          icon={ScrollText}
+          href="/policies"
+        />
+        <StatCard
+          label="Due this month"
+          value={s?.due_this_month ?? "—"}
+          hint={s ? `${s.due_next_month} next month` : undefined}
+          icon={CalendarClock}
+          href="/dues"
+          tone="warning"
+        />
+        <StatCard
+          label="Overdue F.U.P."
+          value={s?.overdue_policies ?? "—"}
+          hint="F.U.P. before this month"
+          icon={AlertTriangle}
+          href="/dues?range=overdue"
+          tone="danger"
+        />
+        <StatCard
+          label="F.U.P. updates · 30 days"
+          value={s?.fup_updates_30d ?? "—"}
+          icon={History}
+          href="/fup-history"
+          tone="success"
+        />
+        <StatCard
+          label="Pending imports"
+          value={s?.imports_awaiting ?? "—"}
+          hint={s?.unmatched_staged ? `${s.unmatched_staged} new / unmatched rows` : "Awaiting approval"}
+          icon={FolderClock}
+          href="/imports?status=STAGED"
+          tone={s?.imports_awaiting ? "warning" : "default"}
+        />
+        <StatCard
+          label="Annualised premium"
+          value={s ? formatINR(s.annualized_premium, true) : "—"}
+          hint="Yearly premium value"
+          icon={IndianRupee}
+          href="/policies"
+        />
+        <StatCard
+          label="Commission"
+          value={s?.commission_by_month.length ? formatINR(s.commission_by_month[s.commission_by_month.length - 1].commission, true) : "—"}
+          hint={s?.commission_by_month.length ? formatMonth(`${s.commission_by_month[s.commission_by_month.length - 1].month}-01`) : "No bills yet"}
+          icon={ReceiptIndianRupee}
+          href="/imports/commission"
+        />
+      </div>
+
+      <div className="mt-6 grid gap-4 xl:grid-cols-3">
+        <Card className="xl:col-span-2">
+          <CardHeader>
+            <CardTitle>Policies by F.U.P. month</CardTitle>
+            <CardDescription className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-rose-400" /> Overdue
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-amber-500" /> This month
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-indigo-500" /> Upcoming
+              </span>
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <FupByMonthChart data={s?.fup_by_month ?? []} currentMonth={month.slice(0, 7)} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Payment modes</CardTitle>
+            <CardDescription>Share of policies by premium frequency</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ModeChart data={s?.mode_breakdown ?? []} />
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="mt-6 grid gap-4 xl:grid-cols-2">
+        <Card>
+          <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
+            <div>
+              <CardTitle>Upcoming premium dues</CardTitle>
+              <CardDescription>F.U.P. up to {formatMonth(addMonths(month, 1))}</CardDescription>
+            </div>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/dues">View all</Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="px-0 pb-2 md:px-0">
+            {duesRes.data?.length ? (
+              <ul className="divide-y">
+                {duesRes.data.map((p) => (
+                  <li key={p.id}>
+                    <Link href={`/policies/${p.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/50 md:px-5">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{p.policyholder_name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {p.policy_number} · {p.payment_mode ?? "—"} · {formatINR(p.premium_amount)}
+                        </p>
+                      </div>
+                      <FupBadge fup={p.first_unpaid_premium} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState icon={CalendarClock} title="No dues right now" description="Policies with an upcoming F.U.P. appear here." />
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
+            <div>
+              <CardTitle>Recent imports</CardTitle>
+              <CardDescription>Latest uploaded files</CardDescription>
+            </div>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/imports">History</Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="px-0 pb-2 md:px-0">
+            {importsRes.data?.length ? (
+              <ul className="divide-y">
+                {importsRes.data.map((b) => (
+                  <li key={b.id}>
+                    <Link href={`/imports/${b.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/50 md:px-5">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{b.original_filename}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {IMPORT_TYPE_LABEL[b.import_type]} · {b.total_records} rows · {formatDateTime(b.uploaded_at)}
+                        </p>
+                      </div>
+                      <Badge variant={BATCH_STATUS[b.status].variant}>{BATCH_STATUS[b.status].label}</Badge>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState
+                icon={FileSpreadsheet}
+                title="No imports yet"
+                description="Start by importing your Excel Master Report."
+                action={
+                  <Button asChild size="sm">
+                    <Link href="/imports/excel">Import master</Link>
+                  </Button>
+                }
+              />
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
+            <div>
+              <CardTitle>F.U.P. updates</CardTitle>
+              <CardDescription>Most recent changes</CardDescription>
+            </div>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/fup-history">View all</Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="px-0 pb-2 md:px-0">
+            {historyRes.data?.length ? (
+              <ul className="divide-y">
+                {historyRes.data.map((h) => {
+                  const pol = h.policies as unknown as { policy_number: string; policyholder_name: string } | null;
+                  return (
+                    <li key={h.id}>
+                      <Link href={`/policies/${h.policy_id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/50 md:px-5">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium">{pol?.policyholder_name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {pol?.policy_number} · {formatDateTime(h.updated_at)}
+                          </p>
+                        </div>
+                        <span className="tabular whitespace-nowrap text-sm">
+                          <span className="text-muted-foreground">{displayFieldValue("first_unpaid_premium", h.previous_value)}</span>
+                          {" → "}
+                          <span className="font-medium">{displayFieldValue("first_unpaid_premium", h.new_value)}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <EmptyState icon={History} title="No F.U.P. updates yet" description="Approved due-list imports will appear here." />
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Commission trend</CardTitle>
+            <CardDescription>From imported commission bills (last 12 months)</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <CommissionChart data={s?.commission_by_month ?? []} />
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle>Recently updated customers</CardTitle>
+        </CardHeader>
+        <CardContent className="px-0 pb-2 md:px-0">
+          {customersRes.data?.length ? (
+            <ul className="divide-y">
+              {customersRes.data.map((c) => (
+                <li key={c.id}>
+                  <Link href={`/customers/${c.id}`} className="flex items-center justify-between px-4 py-2.5 text-sm hover:bg-muted/50 md:px-5">
+                    <span className="font-medium">{c.full_name}</span>
+                    <span className="text-xs text-muted-foreground">{formatDateTime(c.updated_at)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState icon={Users} title="No customers yet" />
+          )}
+        </CardContent>
+      </Card>
+    </>
+  );
+}
