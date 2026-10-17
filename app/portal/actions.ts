@@ -78,7 +78,8 @@ export type ContactErrorKey = "errMobile" | "errEmail" | "errNothing" | "errTooM
 export async function updateContactAction(input: {
   mobile: string;
   email: string;
-}): Promise<{ ok: true; mobile: string | null; email: string | null } | { ok: false; error: ContactErrorKey }> {
+  address?: string;
+}): Promise<{ ok: true; mobile: string | null; email: string | null; address: string | null } | { ok: false; error: ContactErrorKey }> {
   const session = await getCustomerSession();
   if (!session) return { ok: false, error: "errGeneric" };
 
@@ -88,14 +89,16 @@ export async function updateContactAction(input: {
   if (mobileRaw && !mobile) return { ok: false, error: "errMobile" };
   if (emailRaw && (emailRaw.length > 254 || !z.string().email().safeParse(emailRaw).success)) return { ok: false, error: "errEmail" };
   const email = emailRaw || null;
+  const address = String(input.address ?? "").replace(/\s+/g, " ").trim().slice(0, 500) || null;
 
   const svc = createServiceClient();
-  const { data: before } = await svc.from("customers").select("mobile_number, email").eq("id", session.customerId).maybeSingle();
+  const { data: before } = await svc.from("customers").select("mobile_number, email, address").eq("id", session.customerId).maybeSingle();
   if (!before) return { ok: false, error: "errGeneric" };
 
   const changes: Record<string, { old: string | null; new: string }> = {};
   if (mobile && mobile !== before.mobile_number) changes.mobile_number = { old: before.mobile_number, new: mobile };
   if (email && email !== before.email) changes.email = { old: before.email, new: email };
+  if (address && address !== before.address) changes.address = { old: before.address, new: address };
   if (!Object.keys(changes).length) return { ok: false, error: "errNothing" };
   if (!(await rateLimit(`portal-contact:customer:${session.customerId}`, 10, 86400))) return { ok: false, error: "errTooMany" };
 
@@ -121,7 +124,12 @@ export async function updateContactAction(input: {
   await writeCustomerAudit(session.customerId, "portal.contact_updated", { changes });
 
   revalidatePath("/portal/policies");
-  return { ok: true, mobile: changes.mobile_number?.new ?? before.mobile_number, email: changes.email?.new ?? before.email };
+  return {
+    ok: true,
+    mobile: changes.mobile_number?.new ?? before.mobile_number,
+    email: changes.email?.new ?? before.email,
+    address: changes.address?.new ?? before.address,
+  };
 }
 
 const requestSchema = z.object({

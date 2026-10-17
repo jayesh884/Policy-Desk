@@ -30,7 +30,7 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const { supabase } = await requireAdmin();
 
-  const { data: p } = await supabase.from("policies").select("*, customers(id, full_name, mobile_number, date_of_birth)").eq("id", id).maybeSingle();
+  const { data: p } = await supabase.from("policies").select("*, customers(id, full_name, mobile_number, date_of_birth, address)").eq("id", id).maybeSingle();
   if (!p) notFound();
 
   const [{ data: history }, { data: dues }, { data: commissions }, { data: pendingReq }, { data: sbRows }] = await Promise.all([
@@ -70,7 +70,7 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
   const sbTotal = sb.reduce((a, s) => a + Number(s.amount), 0);
   const sbReceived = sb.filter((s) => s.due_date < today);
 
-  const customer = p.customers as { id: string; full_name: string; date_of_birth: string | null } | null;
+  const customer = p.customers as { id: string; full_name: string; date_of_birth: string | null; mobile_number: string | null; address: string | null } | null;
   const nextDue = dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement);
 
   return (
@@ -160,6 +160,10 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
                 )}
               </Field>
               <Field label="Date of birth">{formatDate(customer?.date_of_birth)}</Field>
+              <Field label="Mobile">{customer?.mobile_number ?? "—"}</Field>
+              <Field label="Address" className="col-span-2">
+                {customer?.address ?? "—"}
+              </Field>
               <Field label="Agency code">{p.agency_code}</Field>
               <Field label="Plan/T/PT">{p.plan_term_premium_term ?? "—"}</Field>
               {planName(p) && <Field label="Plan name">{planName(p)}</Field>}
@@ -254,13 +258,6 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
                 </span>
               )}
             </Field>
-            {p.revival_amount !== null && Number(p.revival_amount) > 0 && (
-              <Field label="Revival amount (with late fee)">
-                {formatINR(p.revival_amount)}
-                {p.revival_late_fee ? <span className="block text-xs font-normal text-muted-foreground">late fee {formatINR(p.revival_late_fee)}</span> : null}
-              </Field>
-            )}
-            {p.late_fee_upto && <Field label="Late fee upto">{formatDate(p.late_fee_upto)}</Field>}
           </dl>
 
           {sb.length > 0 && (

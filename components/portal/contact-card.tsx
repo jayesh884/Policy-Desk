@@ -2,36 +2,47 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Loader2, Mail, Pencil, Phone, X } from "lucide-react";
+import { AlertTriangle, Home, Loader2, Mail, Pencil, Phone, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils/cn";
 import { PORTAL_DICT, type Lang } from "@/lib/i18n/portal";
 import { updateContactAction } from "@/app/portal/actions";
 
 /** Customer's own mobile + email: shown in red when missing, editable inline. */
-export function ContactCard({ lang, mobile: mobileProp, email: emailProp }: { lang: Lang; mobile: string | null; email: string | null }) {
+export function ContactCard({
+  lang,
+  mobile: mobileProp,
+  email: emailProp,
+  address: addressProp,
+}: {
+  lang: Lang;
+  mobile: string | null;
+  email: string | null;
+  address: string | null;
+}) {
   const t = PORTAL_DICT[lang];
   const router = useRouter();
   // Saved values show immediately; server data takes over again after the refresh.
-  const [saved, setSaved] = useState({ mobile: mobileProp, email: emailProp });
-  useEffect(() => setSaved({ mobile: mobileProp, email: emailProp }), [mobileProp, emailProp]);
-  const { mobile, email } = saved;
+  const [saved, setSaved] = useState({ mobile: mobileProp, email: emailProp, address: addressProp });
+  useEffect(() => setSaved({ mobile: mobileProp, email: emailProp, address: addressProp }), [mobileProp, emailProp, addressProp]);
+  const { mobile, email, address } = saved;
   const missing = !mobile || !email;
   const [editing, setEditing] = useState(false);
   const [m, setM] = useState(mobile ?? "");
   const [e, setE] = useState(email ?? "");
+  const [ad, setAd] = useState(address ?? "");
   const [saving, start] = useTransition();
 
   const save = (ev: React.FormEvent) => {
     ev.preventDefault();
     start(async () => {
-      const res = await updateContactAction({ mobile: m, email: e });
+      const res = await updateContactAction({ mobile: m, email: e, address: ad });
       if (!res.ok) {
         toast.error(t[res.error]);
         return;
       }
       toast.success(t.contactSaved);
-      setSaved({ mobile: res.mobile, email: res.email });
+      setSaved({ mobile: res.mobile, email: res.email, address: res.address });
       setEditing(false);
       router.refresh();
     });
@@ -106,6 +117,17 @@ export function ContactCard({ lang, mobile: mobileProp, email: emailProp }: { la
               />
             </label>
           </div>
+          <label className="block text-xs font-medium text-slate-600">
+            {t.addressLabel}
+            <textarea
+              value={ad}
+              onChange={(ev) => setAd(ev.target.value)}
+              rows={2}
+              maxLength={500}
+              autoComplete="street-address"
+              className="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[15px] text-slate-900 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"
+            />
+          </label>
           <p className="text-xs text-slate-500">{t.contactHelp}</p>
           <div className="flex gap-2">
             <button
@@ -121,6 +143,7 @@ export function ContactCard({ lang, mobile: mobileProp, email: emailProp }: { la
                 setEditing(false);
                 setM(mobile ?? "");
                 setE(email ?? "");
+                setAd(address ?? "");
               }}
               className="inline-flex h-10 items-center gap-1 rounded-xl px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100"
             >
@@ -132,6 +155,17 @@ export function ContactCard({ lang, mobile: mobileProp, email: emailProp }: { la
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {row(<Phone className="h-4 w-4" />, t.mobile, mobile)}
           {row(<Mail className="h-4 w-4" />, t.emailLabel, email)}
+          {address && (
+            <div className="flex min-w-0 items-start gap-3 rounded-xl bg-white px-3 py-2.5 ring-1 ring-slate-200/80 sm:col-span-2">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                <Home className="h-4 w-4" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">{t.addressLabel}</span>
+                <span className="block break-words text-sm font-semibold text-slate-900">{address}</span>
+              </span>
+            </div>
+          )}
         </div>
       )}
     </section>

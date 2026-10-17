@@ -244,12 +244,7 @@ export function customerPdf(c: ShareCustomer, policies: SharePolicy[]): Uint8Arr
         ["Plan / Term / PPT", planText(p), "Premium", rs(p.premium_amount)],
         ["Date of commencement", d(p.date_of_commencement), "Sum assured", rs(p.sum_assured)],
         ["F.U.P.", fupText(p), "Next due date", due ? d(due) : "-"],
-        [
-          "Maturity date",
-          d(p.maturity_date),
-          "Maturity (approx.)",
-          p.maturity_amount !== null && p.maturity_amount !== undefined && Number(p.maturity_amount) > 0 ? rs(p.maturity_amount) : "-",
-        ],
+        ["Maturity date", d(p.maturity_date), "", ""],
         ...(p.nominee_name ? [["Nominee", `${p.nominee_name}${p.nominee_relation ? ` (${p.nominee_relation})` : ""}`, "", ""]] : []),
       ],
       columnStyles: {

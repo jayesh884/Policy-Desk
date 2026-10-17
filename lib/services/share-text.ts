@@ -17,7 +17,6 @@ export interface SharePolicy {
   policy_status: string | null;
   plan_number?: string | null;
   premium_paying_term?: number | null;
-  maturity_amount?: number | null;
   nominee_name?: string | null;
   nominee_relation?: string | null;
 }

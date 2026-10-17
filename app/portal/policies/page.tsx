@@ -31,11 +31,11 @@ export default async function PortalPoliciesPage() {
   // Service-role reads, strictly scoped to the verified customer's id.
   const svc = createServiceClient();
   const [{ data: customer }, { data: policies }, { data: requests }] = await Promise.all([
-    svc.from("customers").select("full_name, date_of_birth, mobile_number, email").eq("id", session.customerId).single(),
+    svc.from("customers").select("full_name, date_of_birth, mobile_number, email, address").eq("id", session.customerId).single(),
     svc
       .from("policies")
       .select(
-        "id, policy_number, policyholder_name, plan_term_premium_term, plan_number, policy_term, premium_paying_term, sum_assured, premium_amount, payment_mode, first_unpaid_premium, date_of_commencement, due_list_month, due_list_installments, due_list_total_premium, due_list_flag, maturity_date, policy_status, maturity_amount, nominee_name, nominee_relation, nominee_age",
+        "id, policy_number, policyholder_name, plan_term_premium_term, plan_number, policy_term, premium_paying_term, sum_assured, premium_amount, payment_mode, first_unpaid_premium, date_of_commencement, due_list_month, due_list_installments, due_list_total_premium, due_list_flag, maturity_date, policy_status, nominee_name, nominee_relation, nominee_age",
       )
       .eq("customer_id", session.customerId)
       .order("date_of_commencement", { ascending: true }),
@@ -97,7 +97,6 @@ export default async function PortalPoliciesPage() {
       maturity_date: p.maturity_date,
       no_premium_due: p.policy_status === "No premium due",
       plan_name: planName(p),
-      maturity_amount: p.maturity_amount !== null && Number(p.maturity_amount) > 0 ? Number(p.maturity_amount) : null,
       nominee: p.nominee_name ? [p.nominee_name, p.nominee_relation, p.nominee_age ? `${p.nominee_age}` : null].filter(Boolean).join(" · ") : null,
       sb: (() => {
         const list = (sbAll ?? []).filter((s) => s.policy_id === p.id);
@@ -150,7 +149,7 @@ export default async function PortalPoliciesPage() {
           />
         </div>
       </section>
-      <ContactCard lang={lang} mobile={customer?.mobile_number ?? null} email={customer?.email ?? null} />
+      <ContactCard lang={lang} mobile={customer?.mobile_number ?? null} email={customer?.email ?? null} address={customer?.address ?? null} />
       <PolicyViewer policies={data} lang={lang} />
     </div>
   );

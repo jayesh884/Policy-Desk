@@ -75,7 +75,6 @@ export interface PortalPolicy {
   maturity_date: string | null;
   no_premium_due: boolean;
   plan_name: string | null;
-  maturity_amount: number | null;
   nominee: string | null;
   sb: { count: number; total: number; next: { date: string; amount: number } | null } | null;
   lic_status: PolicyStatus;
@@ -415,7 +414,6 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
             <Field label={t.paymentMode}>{mode}</Field>
             <Field label={t.doc}>{formatDate(p.date_of_commencement)}</Field>
             <Field label={t.maturity}>{formatDate(p.maturity_date)}</Field>
-            {p.maturity_amount !== null && <Field label={t.maturityAmount}>{formatINR(p.maturity_amount, true)}</Field>}
             {p.nominee && <Field label={t.nominee}>{p.nominee}</Field>}
             {p.sb && (
               <Field label={t.nextSb} className="col-span-2 sm:col-span-1">
