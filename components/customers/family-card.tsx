@@ -310,7 +310,18 @@ function AddFamilyDialog({
             const disabled = already || !h.customer_id;
             return (
               <li key={h.id}>
-                <label className={cn("flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm hover:bg-muted/40", disabled && "cursor-not-allowed opacity-60")}>
+                {/* The whole row is the checkbox (no hidden <input>: focusing one made the dialog jump). */}
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={checked}
+                  disabled={disabled}
+                  onClick={() => toggle(h)}
+                  className={cn(
+                    "flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm outline-none hover:bg-muted/40 focus-visible:bg-indigo-50/60",
+                    disabled && "cursor-not-allowed opacity-60",
+                  )}
+                >
                   <span
                     className={cn(
                       "flex h-5 w-5 shrink-0 items-center justify-center rounded border",
@@ -319,7 +330,6 @@ function AddFamilyDialog({
                   >
                     {checked && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
                   </span>
-                  <input type="checkbox" className="sr-only" checked={checked} disabled={disabled} onChange={() => toggle(h)} />
                   <span className="min-w-0 flex-1">
                     <span className="tabular font-medium">{h.policy_number}</span> · {h.policyholder_name}
                     <span className="block text-xs text-muted-foreground">
@@ -331,7 +341,7 @@ function AddFamilyDialog({
                   ) : h.family_head_id ? (
                     <Badge variant="warning">In another family</Badge>
                   ) : null}
-                </label>
+                </button>
               </li>
             );
           })}
