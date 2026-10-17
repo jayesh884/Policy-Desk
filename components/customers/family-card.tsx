@@ -267,23 +267,25 @@ function AddFamilyDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
+      {/* Fixed-height column: only the results list scrolls (no second scrollbar on the dialog). */}
+      <DialogContent className="flex h-[min(88dvh,720px)] flex-col gap-3 overflow-y-hidden sm:max-w-xl">
+        <DialogHeader className="shrink-0">
           <DialogTitle>Add family policies</DialogTitle>
           <DialogDescription>
             Search by policy number or name and tick every policy of the family members. Their owners join this family; each keeps their own
             profile, DOB and portal login.
           </DialogDescription>
         </DialogHeader>
-        <div className="relative">
+        <div className="relative shrink-0">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Policy number or name, e.g. Pandey" className="pl-9" autoFocus />
           {loading && <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />}
         </div>
 
         {picked.size > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {[...picked.values()].map((h) => (
+          <div className="flex shrink-0 flex-wrap gap-1.5">
+            <span className="self-center text-xs font-semibold text-slate-500">{picked.size} selected:</span>
+            {[...picked.values()].slice(0, 6).map((h) => (
               <button
                 key={h.id}
                 type="button"
@@ -294,10 +296,11 @@ function AddFamilyDialog({
                 {h.policy_number} · {h.customer_name ?? h.policyholder_name} ×
               </button>
             ))}
+            {picked.size > 6 && <span className="self-center text-xs font-medium text-indigo-700">+{picked.size - 6} more</span>}
           </div>
         )}
 
-        <ul className="max-h-[45vh] divide-y overflow-y-auto rounded-xl border">
+        <ul className="min-h-0 flex-1 divide-y overflow-y-auto overscroll-contain rounded-xl border">
           {hits.length === 0 && (
             <li className="px-4 py-6 text-center text-sm text-muted-foreground">{q.trim().length < 2 ? "Type at least 2 characters" : loading ? "Searching…" : "No policies found"}</li>
           )}
@@ -334,7 +337,7 @@ function AddFamilyDialog({
           })}
         </ul>
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
