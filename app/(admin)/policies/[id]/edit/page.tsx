@@ -39,6 +39,7 @@ export default async function EditPolicyPage({ params }: { params: Promise<{ id:
               sum_assured: p.sum_assured ?? "",
               plan_term_premium_term: p.plan_term_premium_term ?? "",
               date_of_commencement: p.date_of_commencement ?? "",
+              maturity_date: p.maturity_date ?? "",
               payment_mode: p.payment_mode ?? "",
               premium_amount: p.premium_amount ?? "",
               policy_status: p.policy_status ?? "",

@@ -13,6 +13,7 @@ import {
   FolderClock,
   BellRing,
   MessageCircle,
+  DatabaseBackup,
   type LucideIcon,
 } from "lucide-react";
 
@@ -49,6 +50,7 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
       { href: "/fup-history", label: "F.U.P. History", icon: History },
       { href: "/audit-logs", label: "Audit Logs", icon: ListChecks },
       { href: "/portal-access", label: "Portal Access", icon: ShieldCheck },
+      { href: "/backup", label: "Backup", icon: DatabaseBackup },
       { href: "/settings", label: "Settings", icon: Settings },
     ],
   },

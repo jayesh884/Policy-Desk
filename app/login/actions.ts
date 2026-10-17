@@ -15,6 +15,19 @@ const schema = z.object({
 
 export type LoginState = { error?: string };
 
+/** Sign-in events without an admin session (failed / blocked attempts). Never stores the password. */
+async function auditLogin(action: string, login: string, reason: string) {
+  const { error } = await createServiceClient().from("audit_logs").insert({
+    actor_type: "SYSTEM",
+    actor_id: null,
+    action,
+    entity_type: null,
+    entity_id: null,
+    details: { login, reason },
+  });
+  if (error) console.error("audit log failed", action, error.message);
+}
+
 export async function signInAction(_prev: LoginState, formData: FormData): Promise<LoginState> {
   const parsed = schema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -26,12 +39,18 @@ export async function signInAction(_prev: LoginState, formData: FormData): Promi
   const allowed =
     (await rateLimit(`admin-login:ip:${ip}`, 10, 900)) &&
     (await rateLimit(`admin-login:user:${parsed.data.login}`, 5, 900));
-  if (!allowed) return { error: "Too many sign-in attempts. Please wait 15 minutes and try again." };
+  if (!allowed) {
+    await auditLogin("admin.sign_in_blocked", parsed.data.login, "rate_limited");
+    return { error: "Too many sign-in attempts. Please wait 15 minutes and try again." };
+  }
 
   let email = parsed.data.login;
   if (!email.includes("@")) {
     const { data: resolved } = await createServiceClient().rpc("admin_email_for_username", { p_username: email });
-    if (!resolved) return { error: "Incorrect username or password." };
+    if (!resolved) {
+      await auditLogin("admin.sign_in_failed", parsed.data.login, "unknown_username");
+      return { error: "Incorrect username or password." };
+    }
     email = resolved as string;
   }
 
@@ -40,11 +59,15 @@ export async function signInAction(_prev: LoginState, formData: FormData): Promi
     email,
     password: parsed.data.password,
   });
-  if (error || !data.user) return { error: "Incorrect email/username or password." };
+  if (error || !data.user) {
+    await auditLogin("admin.sign_in_failed", parsed.data.login, "wrong_password");
+    return { error: "Incorrect email/username or password." };
+  }
 
   const { data: admin } = await supabase.from("admin_users").select("user_id").eq("user_id", data.user.id).maybeSingle();
   if (!admin) {
     await supabase.auth.signOut();
+    await auditLogin("admin.sign_in_failed", parsed.data.login, "not_an_agent");
     return { error: "This account does not have agent access." };
   }
 
@@ -63,6 +86,10 @@ export async function signInAction(_prev: LoginState, formData: FormData): Promi
 
 export async function signOutAction() {
   const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  if (data?.claims?.sub) {
+    await supabase.from("audit_logs").insert({ actor_type: "ADMIN", actor_id: data.claims.sub, action: "admin.sign_out", entity_type: null, entity_id: null, details: {} });
+  }
   await supabase.auth.signOut();
   redirect("/login");
 }

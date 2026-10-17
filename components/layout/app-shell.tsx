@@ -115,7 +115,7 @@ const BOTTOM_NAV = [
   { href: "/policies", label: "Policies", icon: ScrollText, match: ["/policies"] },
   { href: "/reminders", label: "Reminders", icon: MessageCircle, match: ["/reminders"] },
   { href: "/imports", label: "Imports", icon: FileUp, match: ["/imports"] },
-  { href: "/more", label: "More", icon: Menu, match: ["/more", "/fup-requests", "/fup-history", "/audit-logs", "/portal-access", "/settings"] },
+  { href: "/more", label: "More", icon: Menu, match: ["/more", "/fup-requests", "/fup-history", "/audit-logs", "/portal-access", "/backup", "/settings"] },
 ];
 
 export function AppShell({ children, user }: { children: React.ReactNode; user: { name: string; email: string } }) {

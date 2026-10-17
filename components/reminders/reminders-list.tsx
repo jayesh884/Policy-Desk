@@ -12,6 +12,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { CopyButton } from "@/components/copy-button";
 import { FupBadge } from "@/components/policies/fup-badge";
 import { PremiumCalendar } from "@/components/policies/premium-calendar";
+import { PolicyStatusBadge } from "@/components/policies/policy-status-badge";
+import { planName } from "@/lib/lic-plans";
 import { UpdateFupButton } from "@/components/policies/update-fup-button";
 import { cn } from "@/lib/utils/cn";
 import { formatDate, formatDateTime, formatINR, formatMonth } from "@/lib/utils/format";
@@ -322,6 +324,10 @@ function DetailsDialog({
                 </Field>
                 <Field label="Policyholder">{r.policyholder_name}</Field>
                 <Field label="Plan/T/PT">{r.plan_term_premium_term ?? "—"}</Field>
+                {planName(r) && <Field label="Plan name">{planName(r)}</Field>}
+                <Field label="Policy status">
+                  <PolicyStatusBadge policy={r} />
+                </Field>
                 <Field label="Premium">
                   {formatINR(r.premium_amount)} · {r.payment_mode ?? "—"}
                 </Field>

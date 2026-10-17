@@ -1,4 +1,4 @@
-import { MODE_MONTHS } from "./normalize";
+import { MODE_MONTHS } from "./normalize.ts";
 
 /**
  * Premium calendar for one policy year.

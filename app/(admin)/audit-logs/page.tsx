@@ -5,12 +5,27 @@ import { EmptyState, PageHeader, Pagination } from "@/components/ui/misc";
 import { FilterBar } from "@/components/filter-bar";
 import { formatDateTime } from "@/lib/utils/format";
 import { buildHref, pageParam, sanitizeSearch } from "@/lib/utils/search";
+import { createServiceClient } from "@/lib/supabase/service";
 
 export const metadata = { title: "Audit Logs" };
 const PAGE_SIZE = 50;
 
 const ACTIONS = [
   "admin.sign_in",
+  "admin.sign_in_failed",
+  "admin.sign_in_blocked",
+  "admin.sign_out",
+  "admin.profile_updated",
+  "admin.password_changed",
+  "backup.downloaded",
+  "reminder.whatsapp_sent",
+  "policy.fup_moved_back",
+  "portal.fup_marked_paid",
+  "portal.contact_updated",
+  "portal.login_blocked",
+  "import.decision",
+  "import.file_downloaded",
+  "import.report_downloaded",
   "customer.created",
   "customer.updated",
   "customer.merged",
@@ -51,6 +66,8 @@ export default async function AuditLogsPage({
 }) {
   const sp = await searchParams;
   const { supabase } = await requireAdmin();
+  // Keep 15 days of logs (a daily database job does the same).
+  await createServiceClient().rpc("purge_old_audit_logs");
   const page = pageParam(sp.page);
   const q = sanitizeSearch(sp.q);
 
@@ -66,7 +83,10 @@ export default async function AuditLogsPage({
 
   return (
     <>
-      <PageHeader title="Audit logs" description="Administrative actions and customer portal access" />
+      <PageHeader
+        title="Audit logs"
+        description="Every agent, customer and system action. Entries are kept for 15 days, then removed automatically."
+      />
       <Card className="overflow-hidden">
         <FilterBar
           placeholder="Search action"
@@ -78,6 +98,7 @@ export default async function AuditLogsPage({
               options: [
                 { value: "ADMIN", label: "Agent" },
                 { value: "CUSTOMER", label: "Customer" },
+                { value: "SYSTEM", label: "System (failed sign-ins)" },
               ],
             },
           ]}

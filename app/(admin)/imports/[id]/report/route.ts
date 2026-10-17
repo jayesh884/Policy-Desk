@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminAction } from "@/lib/auth/admin";
+import { writeAudit } from "@/lib/services/audit";
 import { CLASSIFICATION, DECISION, FIELD_LABEL } from "@/lib/constants";
 
 function csvCell(v: unknown): string {
@@ -14,16 +15,18 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) return new NextResponse("Not found", { status: 404 });
 
-  let supabase;
+  let ctx;
   try {
-    ({ supabase } = await requireAdminAction());
+    ctx = await requireAdminAction();
   } catch {
     return new NextResponse("Unauthorized", { status: 401 });
   }
 
   // RLS returns nothing for non-admins.
+  const { supabase } = ctx;
   const { data: batch } = await supabase.from("import_batches").select("original_filename").eq("id", id).maybeSingle();
   if (!batch) return new NextResponse("Not found", { status: 404 });
+  await writeAudit(ctx, "import.report_downloaded", "import_batch", id, { filename: batch.original_filename });
 
   const { data: rows, error } = await supabase
     .from("import_staging_records")

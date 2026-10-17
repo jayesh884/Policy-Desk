@@ -43,6 +43,7 @@ export function PolicyForm({
       sum_assured: "",
       plan_term_premium_term: "",
       date_of_commencement: "",
+      maturity_date: "",
       payment_mode: "",
       premium_amount: "",
       policy_status: "",
@@ -103,6 +104,12 @@ export function PolicyForm({
         <Label htmlFor="date_of_commencement">Date of commencement</Label>
         <Input id="date_of_commencement" type="date" {...register("date_of_commencement")} />
         {err("date_of_commencement")}
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="maturity_date">Maturity date</Label>
+        <Input id="maturity_date" type="date" {...register("maturity_date")} />
+        <p className="text-xs text-muted-foreground">Leave empty to use D.O.C. + policy term.</p>
+        {err("maturity_date")}
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="plan_term_premium_term">Plan/T/PT</Label>

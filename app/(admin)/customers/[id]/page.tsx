@@ -10,6 +10,8 @@ import { MergeCustomerDialog } from "@/components/customers/merge-dialog";
 import { formatDate, formatINR } from "@/lib/utils/format";
 import { ShareActions } from "@/components/share-actions";
 import { CopyButton } from "@/components/copy-button";
+import { PolicyStatusBadge } from "@/components/policies/policy-status-badge";
+import { planName } from "@/lib/lic-plans";
 import { customerShareText, whatsappLink, type SharePolicy } from "@/lib/services/share-text";
 
 export const metadata = { title: "Customer" };
@@ -24,7 +26,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
     supabase
       .from("policies")
       .select(
-        "id, policy_number, agency_code, policyholder_name, plan_term_premium_term, sum_assured, payment_mode, premium_amount, first_unpaid_premium, date_of_commencement, maturity_date, policy_status",
+        "id, policy_number, agency_code, policyholder_name, plan_term_premium_term, plan_number, premium_paying_term, sum_assured, payment_mode, premium_amount, first_unpaid_premium, date_of_commencement, maturity_date, policy_status",
       )
       .eq("customer_id", id)
       .order("date_of_commencement", { ascending: true }),
@@ -109,11 +111,15 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                           <CopyButton value={p.policy_number} label="Copy policy number" className="h-6 w-6" />
                         </p>
                         <p className="truncate text-xs text-muted-foreground">
-                          Plan {p.plan_term_premium_term ?? "—"} · SA {formatINR(p.sum_assured, true)} · {p.payment_mode ?? "—"}{" "}
+                          Plan {p.plan_term_premium_term ?? "—"}
+                          {planName(p) ? ` (${planName(p)})` : ""} · SA {formatINR(p.sum_assured, true)} · {p.payment_mode ?? "—"}{" "}
                           {formatINR(p.premium_amount)} · Agency {p.agency_code}
                         </p>
                       </div>
-                      <FupBadge fup={p.first_unpaid_premium} />
+                      <span className="flex shrink-0 flex-col items-end gap-1">
+                        <FupBadge fup={p.first_unpaid_premium} />
+                        <PolicyStatusBadge policy={p} />
+                      </span>
                     </Link>
                   </li>
                 ))}

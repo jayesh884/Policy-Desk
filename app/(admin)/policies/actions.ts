@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { requireAdminAction } from "@/lib/auth/admin";
 import { writeAudit } from "@/lib/services/audit";
 import { policySchema, type PolicyInput } from "@/lib/validations/policy";
-import { nextFupMonth, parsePlanTerm } from "@/lib/utils/normalize";
+import { nameKey, nextFupMonth, parsePlanTerm } from "@/lib/utils/normalize";
+import { customerSchema, type CustomerInput } from "@/lib/validations/customer";
 import type { ActionResult } from "@/app/(admin)/customers/actions";
 
 const TRACKED = [
@@ -14,10 +15,18 @@ const TRACKED = [
   "sum_assured",
   "plan_term_premium_term",
   "date_of_commencement",
+  "maturity_date",
   "payment_mode",
   "premium_amount",
   "policy_status",
 ] as const;
+
+function addYearsIso(iso: string, years: number): string {
+  const y = Number(iso.slice(0, 4)) + years;
+  const m = Number(iso.slice(5, 7));
+  const d = Math.min(Number(iso.slice(8, 10)), new Date(Date.UTC(y, m, 0)).getUTCDate());
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
 
 function toRow(v: ReturnType<typeof policySchema.parse>) {
   const plan = v.plan_term_premium_term ? parsePlanTerm(v.plan_term_premium_term) : null;
@@ -33,6 +42,8 @@ function toRow(v: ReturnType<typeof policySchema.parse>) {
     policy_term: plan?.term ?? null,
     premium_paying_term: plan?.ppt ?? null,
     date_of_commencement: v.date_of_commencement ?? null,
+    // Maturity: as entered, else D.O.C. + policy term.
+    maturity_date: v.maturity_date ?? (v.date_of_commencement && plan?.term ? addYearsIso(v.date_of_commencement, plan.term) : null),
     payment_mode: v.payment_mode ?? null,
     premium_amount: v.premium_amount ?? null,
     policy_status: v.policy_status ?? null,
@@ -61,6 +72,90 @@ export async function createPolicyAction(input: PolicyInput): Promise<ActionResu
     await writeAudit(ctx, "policy.created", "policy", data.id, { policy_number: row.policy_number, agency_code: row.agency_code });
     revalidatePath("/policies");
     return { ok: true, data: { id: data.id } };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * "Add customer" with full details: the customer and their first policy in one step.
+ * Required: name, date of birth and policy number. A customer with the same name and DOB
+ * is reused (the grouping rule), so the policy joins the existing profile.
+ */
+export async function createCustomerWithPolicyAction(input: {
+  customer: CustomerInput;
+  policy: PolicyInput;
+}): Promise<ActionResult<{ customerId: string; policyId: string; reused: boolean }>> {
+  const c = customerSchema.safeParse(input.customer);
+  if (!c.success) return { ok: false, error: c.error.issues[0].message };
+  if (!c.data.date_of_birth) return { ok: false, error: "Date of birth is required" };
+  const p = policySchema.safeParse({ ...input.policy, policyholder_name: input.policy.policyholder_name || c.data.full_name });
+  if (!p.success) return { ok: false, error: p.error.issues[0].message };
+
+  try {
+    const ctx = await requireAdminAction();
+    const row = toRow(p.data);
+    const { data: clash } = await ctx.supabase
+      .from("policies")
+      .select("id")
+      .eq("agency_code", row.agency_code)
+      .eq("policy_number", row.policy_number)
+      .maybeSingle();
+    if (clash) return { ok: false, error: `Policy ${row.policy_number} already exists under agency ${row.agency_code}.` };
+
+    const key = nameKey(c.data.full_name);
+    const { data: existing } = await ctx.supabase
+      .from("customers")
+      .select("id")
+      .eq("name_key", key)
+      .eq("date_of_birth", c.data.date_of_birth)
+      .order("created_at")
+      .limit(1)
+      .maybeSingle();
+
+    let customerId = existing?.id as string | undefined;
+    const reused = !!customerId;
+    if (customerId) {
+      // Fill the existing profile's empty contact fields from the form; never overwrite.
+      const { data: cur } = await ctx.supabase.from("customers").select("mobile_number, email, address").eq("id", customerId).single();
+      const fill = Object.fromEntries(
+        (["mobile_number", "email", "address"] as const)
+          .filter((k) => !cur?.[k] && c.data[k])
+          .map((k) => [k, c.data[k]]),
+      );
+      if (Object.keys(fill).length) await ctx.supabase.from("customers").update(fill).eq("id", customerId);
+    } else {
+      const { data: created, error } = await ctx.supabase
+        .from("customers")
+        .insert({ ...c.data, name_key: key })
+        .select("id")
+        .single();
+      if (error) return { ok: false, error: error.message };
+      customerId = created.id as string;
+      await writeAudit(ctx, "customer.created", "customer", customerId, { full_name: c.data.full_name });
+    }
+
+    const { data: pol, error: pErr } = await ctx.supabase
+      .from("policies")
+      .insert({ ...row, customer_id: customerId, source: "MANUAL" })
+      .select("id")
+      .single();
+    if (pErr) {
+      if (!reused) await ctx.supabase.from("customers").delete().eq("id", customerId);
+      return { ok: false, error: pErr.code === "23505" ? "A policy with this agency code and policy number already exists." : pErr.message };
+    }
+    await ctx.supabase.from("policy_update_history").insert({
+      policy_id: pol.id,
+      customer_id: customerId,
+      field_name: "policy.created",
+      new_value: row.policy_number,
+      updated_by: ctx.userId,
+      update_reason: p.data.reason || "Created with the customer (Add customer)",
+    });
+    await writeAudit(ctx, "policy.created", "policy", pol.id, { policy_number: row.policy_number, agency_code: row.agency_code, customer_reused: reused });
+    revalidatePath("/customers");
+    revalidatePath("/policies");
+    return { ok: true, data: { customerId, policyId: pol.id, reused } };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

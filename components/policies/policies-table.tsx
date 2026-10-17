@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/primitives";
 import { FupBadge } from "./fup-badge";
 import { formatDate, formatINR } from "@/lib/utils/format";
 import { CopyButton } from "@/components/copy-button";
+import { PolicyStatusBadge } from "./policy-status-badge";
+import { planName } from "@/lib/lic-plans";
 
 export interface PolicyRow {
   id: string;
@@ -22,6 +24,10 @@ export interface PolicyRow {
   premium_amount: number | null;
   first_unpaid_premium: string | null;
   date_of_commencement: string | null;
+  plan_number: string | null;
+  premium_paying_term: number | null;
+  maturity_date: string | null;
+  policy_status: string | null;
 }
 
 const columns: ColumnDef<PolicyRow, unknown>[] = [
@@ -50,12 +56,25 @@ const columns: ColumnDef<PolicyRow, unknown>[] = [
       </span>
     ),
   },
-  { header: "Plan/T/PT", accessorKey: "plan_term_premium_term", cell: ({ getValue }) => <span className="tabular">{(getValue() as string) ?? "—"}</span> },
+  {
+    header: "Plan/T/PT",
+    accessorKey: "plan_term_premium_term",
+    cell: ({ row }) => {
+      const name = planName(row.original);
+      return (
+        <div>
+          <span className="tabular">{row.original.plan_term_premium_term ?? "—"}</span>
+          {name && <p className="max-w-[160px] truncate text-xs text-muted-foreground" title={name}>{name}</p>}
+        </div>
+      );
+    },
+  },
   { header: "D.O.C.", accessorKey: "date_of_commencement", cell: ({ getValue }) => <span className="tabular">{formatDate(getValue() as string)}</span> },
   { header: "Sum assured", accessorKey: "sum_assured", meta: { className: "text-right" }, cell: ({ getValue }) => <span className="tabular">{formatINR(getValue() as number, true)}</span> },
   { header: "Mode", accessorKey: "payment_mode", cell: ({ getValue }) => (getValue() as string) ?? "—" },
   { header: "Premium", accessorKey: "premium_amount", meta: { className: "text-right" }, cell: ({ getValue }) => <span className="tabular">{formatINR(getValue() as number)}</span> },
   { header: "F.U.P.", accessorKey: "first_unpaid_premium", cell: ({ getValue }) => <FupBadge fup={getValue() as string | null} /> },
+  { header: "Status", id: "status", cell: ({ row }) => <PolicyStatusBadge policy={row.original} /> },
 ];
 
 export function PoliciesTable({ rows }: { rows: PolicyRow[] }) {
@@ -70,6 +89,7 @@ export function PoliciesTable({ rows }: { rows: PolicyRow[] }) {
         <Link href={`/policies/${p.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-muted">
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium">{p.policyholder_name}</p>
+            {planName(p) && <p className="truncate text-xs text-muted-foreground">{planName(p)}</p>}
             <p className="tabular flex items-center text-xs text-muted-foreground">
               {p.policy_number}
               <CopyButton value={p.policy_number} label="Copy policy number" className="h-6 w-6" />
@@ -81,7 +101,10 @@ export function PoliciesTable({ rows }: { rows: PolicyRow[] }) {
               </Badge>
             )}
           </div>
-          <FupBadge fup={p.first_unpaid_premium} />
+          <span className="flex flex-col items-end gap-1">
+            <FupBadge fup={p.first_unpaid_premium} />
+            <PolicyStatusBadge policy={p} />
+          </span>
           <ChevronRight className="h-4 w-4 text-muted-foreground" />
         </Link>
       )}

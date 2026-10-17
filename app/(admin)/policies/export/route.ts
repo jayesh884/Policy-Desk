@@ -5,9 +5,11 @@ import { policiesPdf, type ExportPolicyRow } from "@/lib/services/pdf-export";
 import { writeAudit } from "@/lib/services/audit";
 import { formatDate, formatMonth } from "@/lib/utils/format";
 import { dueDateFromFup } from "@/lib/utils/normalize";
+import { planName } from "@/lib/lic-plans";
+import { policyStatus, statusText } from "@/lib/utils/policy-status";
 
 const COLUMNS =
-  "policy_number, agency_code, policyholder_name, plan_term_premium_term, sum_assured, premium_amount, payment_mode, date_of_commencement, first_unpaid_premium, maturity_date, policy_status, customers(full_name, mobile_number, date_of_birth, address)";
+  "policy_number, agency_code, policyholder_name, plan_term_premium_term, plan_number, premium_paying_term, sum_assured, premium_amount, payment_mode, date_of_commencement, first_unpaid_premium, maturity_date, policy_status, customers(full_name, mobile_number, date_of_birth, address)";
 
 type Row = ExportPolicyRow & { customers: { full_name: string; mobile_number: string | null; date_of_birth: string | null; address: string | null } | null };
 
@@ -57,6 +59,7 @@ export async function GET(req: NextRequest) {
     "Mobile No.": p.customers?.mobile_number ?? "",
     DOB: p.customers?.date_of_birth ? formatDate(p.customers.date_of_birth) : "",
     "Plan/T/PT": p.plan_term_premium_term ?? "",
+    "Plan name": planName(p) ?? "",
     "D.O.C.": p.date_of_commencement ? formatDate(p.date_of_commencement) : "",
     Mode: p.payment_mode ?? "",
     Premium: p.premium_amount === null ? "" : Number(p.premium_amount),
@@ -64,10 +67,11 @@ export async function GET(req: NextRequest) {
     "F.U.P.": p.policy_status === "No premium due" && !p.first_unpaid_premium ? "No premium due" : p.first_unpaid_premium ? formatMonth(p.first_unpaid_premium) : "",
     "Next due date": p.first_unpaid_premium ? formatDate(dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement)) : "",
     "Maturity Date": p.maturity_date ? formatDate(p.maturity_date) : "",
+    Status: statusText(policyStatus(p)).label,
     Address: p.customers?.address ?? "",
   }));
   const ws = XLSX.utils.json_to_sheet(sheetRows);
-  ws["!cols"] = [6, 12, 11, 30, 28, 13, 11, 12, 11, 11, 10, 12, 14, 13, 13, 50].map((wch) => ({ wch }));
+  ws["!cols"] = [6, 12, 11, 30, 28, 13, 11, 12, 24, 11, 11, 10, 12, 14, 13, 13, 16, 50].map((wch) => ({ wch }));
   if (sheetRows.length) ws["!autofilter"] = { ref: ws["!ref"]! };
   const info = XLSX.utils.aoa_to_sheet([
     ["Policy Master export"],

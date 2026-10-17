@@ -6,6 +6,8 @@ import { currentMonthIso, formatDate, formatMonth } from "@/lib/utils/format";
 import { dueDateFromFup } from "@/lib/utils/normalize";
 import type { ShareCustomer, SharePolicy } from "./share-text";
 import { PDF_ILLUSTRATION } from "@/lib/assets/pdf-illustration";
+import { planName } from "@/lib/lic-plans";
+import { policyStatus, statusText, type PolicyStatusCode } from "@/lib/utils/policy-status";
 
 /*
  * Branded PDF documents. Built-in PDF fonts have no ₹ glyph, so amounts use "Rs.".
@@ -31,15 +33,25 @@ const PER_YEAR: Record<string, number> = { Monthly: 12, SSS: 12, Quarterly: 4, "
 const generatedAt = () =>
   new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-type Status = { label: string; fill: RGB; text: RGB };
+type Status = { label: string; text: RGB };
+const STATUS_RGB: Record<PolicyStatusCode, RGB> = {
+  INFORCE: [21, 128, 61],
+  GRACE: [180, 83, 9],
+  LAPSED: [190, 18, 60],
+  PAID_UP: [194, 65, 12],
+  FULLY_PAID: [15, 118, 110],
+  MATURED: [109, 40, 217],
+  UNKNOWN: SLATE,
+};
+/** LIC-rule status (In force / Grace / Lapsed / Paid-up / Fully paid / Matured). */
 function statusOf(p: SharePolicy): Status {
-  if (p.policy_status === "No premium due" && !p.first_unpaid_premium) return { label: "NO PREMIUM DUE", fill: [220, 252, 231], text: [21, 128, 61] };
-  if (!p.first_unpaid_premium) return { label: "F.U.P. NOT AVAILABLE", fill: [241, 245, 249], text: SLATE };
-  const now = currentMonthIso();
-  if (p.first_unpaid_premium < now) return { label: "OVERDUE", fill: [255, 228, 230], text: [190, 18, 60] };
-  if (p.first_unpaid_premium === now) return { label: "DUE THIS MONTH", fill: [254, 243, 199], text: [180, 83, 9] };
-  return { label: "UP TO DATE", fill: [224, 231, 255], text: [55, 48, 163] };
+  const s = policyStatus(p);
+  return { label: statusText(s).label.toUpperCase(), text: STATUS_RGB[s.code] };
 }
+const planText = (p: SharePolicy) => {
+  const name = planName(p);
+  return `${p.plan_term_premium_term ?? "-"}${name ? ` (${name})` : ""}`;
+};
 function fupText(p: SharePolicy) {
   return p.policy_status === "No premium due" && !p.first_unpaid_premium ? "No premium due" : p.first_unpaid_premium ? formatMonth(p.first_unpaid_premium) : "-";
 }
@@ -228,7 +240,7 @@ export function customerPdf(c: ShareCustomer, policies: SharePolicy[]): Uint8Arr
       headStyles: { fillColor: [238, 242, 255], textColor: NAVY, fontStyle: "bold", fontSize: 10 },
       body: [
         ["Policyholder", p.policyholder_name, "Mode", p.payment_mode ?? "-"],
-        ["Plan / Term / PPT", p.plan_term_premium_term ?? "-", "Premium", rs(p.premium_amount)],
+        ["Plan / Term / PPT", planText(p), "Premium", rs(p.premium_amount)],
         ["Date of commencement", d(p.date_of_commencement), "Sum assured", rs(p.sum_assured)],
         ["F.U.P.", fupText(p), "Next due date", due ? d(due) : "-"],
         ["Maturity date", d(p.maturity_date), "", ""],
@@ -294,30 +306,28 @@ export function policiesPdf(rows: ExportPolicyRow[], title: string, filterText: 
     styles: { font: "helvetica", fontSize: 8, cellPadding: 2, textColor: INK, lineColor: LINE, lineWidth: 0.1 },
     headStyles: { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 8 },
     alternateRowStyles: { fillColor: PANEL },
-    head: [["#", "Policy No.", "Policyholder", "Mobile", "Plan/T/PT", "D.O.C.", "Mode", "Premium", "Sum assured", "F.U.P.", "Next due", "Maturity", "Agency"]],
+    head: [["#", "Policy No.", "Policyholder", "Mobile", "Plan/T/PT", "D.O.C.", "Mode", "Premium", "Sum assured", "F.U.P.", "Next due", "Status", "Maturity", "Agency"]],
     body: rows.map((p, i) => [
       String(i + 1),
       p.policy_number,
       p.policyholder_name,
       p.mobile ?? "-",
-      p.plan_term_premium_term ?? "-",
+      planText(p),
       d(p.date_of_commencement),
       p.payment_mode ?? "-",
       rs(p.premium_amount),
       rs(p.sum_assured),
       fupText(p),
       p.first_unpaid_premium ? d(dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement)) : "-",
+      statusText(policyStatus(p)).label,
       d(p.maturity_date),
       p.agency_code,
     ]),
     rowPageBreak: "avoid",
     columnStyles: { 0: { halign: "right", cellWidth: 11, textColor: SLATE }, 1: { fontStyle: "bold" }, 7: { halign: "right" }, 8: { halign: "right" } },
     didParseCell: (data) => {
-      if (data.section === "body" && data.column.index === 9) {
-        const st = statusOf(rows[data.row.index]);
-        if (st.label === "OVERDUE") data.cell.styles.textColor = [190, 18, 60];
-        else if (st.label === "DUE THIS MONTH") data.cell.styles.textColor = [180, 83, 9];
-        else if (st.label === "NO PREMIUM DUE") data.cell.styles.textColor = [21, 128, 61];
+      if (data.section === "body" && (data.column.index === 9 || data.column.index === 11)) {
+        data.cell.styles.textColor = statusOf(rows[data.row.index]).text;
         data.cell.styles.fontStyle = "bold";
       }
     },

@@ -52,6 +52,7 @@ export const policySchema = z.object({
     .nullable()
     .optional(),
   date_of_commencement: isoDate,
+  maturity_date: isoDate,
   payment_mode: z
     .enum(PAYMENT_MODES as [string, ...string[]])
     .or(z.literal(""))

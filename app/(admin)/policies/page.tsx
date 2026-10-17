@@ -29,7 +29,7 @@ export default async function PoliciesPage({
     supabase
       .from("policies")
       .select(
-        "id, policy_number, agency_code, policyholder_name, customer_id, plan_term_premium_term, sum_assured, payment_mode, premium_amount, first_unpaid_premium, date_of_commencement",
+        "id, policy_number, agency_code, policyholder_name, customer_id, plan_term_premium_term, plan_number, premium_paying_term, maturity_date, policy_status, sum_assured, payment_mode, premium_amount, first_unpaid_premium, date_of_commencement",
         { count: "exact" },
       ),
     filters,

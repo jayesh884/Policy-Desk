@@ -15,6 +15,8 @@ export interface SharePolicy {
   first_unpaid_premium: string | null;
   maturity_date: string | null;
   policy_status: string | null;
+  plan_number?: string | null;
+  premium_paying_term?: number | null;
 }
 
 export interface ShareCustomer {

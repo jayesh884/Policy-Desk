@@ -24,6 +24,7 @@ import { BATCH_STATUS, IMPORT_TYPE_LABEL } from "@/lib/constants";
 import { displayFieldValue } from "@/lib/utils/display";
 import { FupBadge } from "@/components/policies/fup-badge";
 import { BirthdaysCard, type Birthday } from "@/components/dashboard/birthdays-card";
+import { RevertFupButton } from "@/components/policies/revert-fup-button";
 
 export const metadata = { title: "Dashboard" };
 
@@ -68,10 +69,16 @@ export default async function DashboardPage() {
       .order("updated_at", { ascending: false })
       .limit(6),
     supabase.from("customers").select("id, full_name, updated_at").order("updated_at", { ascending: false }).limit(5),
-    supabase.from("fup_update_requests").select("id", { count: "exact", head: true }).eq("status", "PENDING"),
+    supabase
+      .from("fup_update_requests")
+      .select("id, status, from_fup, to_fup, created_at, payment_date, policies(id, policy_number, first_unpaid_premium), customers(id, full_name)")
+      .in("status", ["APPLIED", "PENDING"])
+      .gte("created_at", new Date(Date.now() - 30 * 86400000).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(8),
     supabase.rpc("upcoming_birthdays", { p_days: 30 }),
   ]);
-  const pendingReports = requestsRes.count ?? 0;
+  const selfUpdates = requestsRes.data ?? [];
 
   const s = (statsRes.data ?? null) as Stats | null;
   const firstName = fullName.split(" ")[0];
@@ -108,17 +115,51 @@ export default async function DashboardPage() {
         </Card>
       )}
 
-      {pendingReports > 0 && (
-        <Link
-          href="/fup-requests"
-          className="mb-4 flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 transition-colors hover:bg-amber-100"
-        >
-          <BellRing className="h-5 w-5 shrink-0 text-amber-600" />
-          <span className="flex-1">
-            <strong>{pendingReports}</strong> customer{pendingReports === 1 ? " has" : "s have"} reported a premium payment — confirm to update F.U.P.
-          </span>
-          <span className="font-semibold">Review →</span>
-        </Link>
+      {selfUpdates.length > 0 && (
+        <Card className="mb-4 overflow-hidden border-sky-200">
+          <div className="flex items-center gap-3 border-b border-sky-100 bg-sky-50 px-4 py-3 md:px-5">
+            <BellRing className="h-5 w-5 shrink-0 text-sky-600" />
+            <p className="min-w-0 flex-1 text-sm text-sky-900">
+              <strong>{selfUpdates.length}</strong> premium{selfUpdates.length === 1 ? "" : "s"} marked paid by customers in the last 30 days. F.U.P. has
+              already moved — move it back if LIC has not received the payment.
+            </p>
+            <Link href="/fup-requests" className="shrink-0 text-sm font-semibold text-sky-700 hover:underline">
+              View all →
+            </Link>
+          </div>
+          <ul className="divide-y">
+            {selfUpdates.map((r) => {
+              const pol = r.policies as unknown as { id: string; policy_number: string; first_unpaid_premium: string | null } | null;
+              const cus = r.customers as unknown as { id: string; full_name: string } | null;
+              const canRevert = r.status === "APPLIED" && pol?.first_unpaid_premium === r.to_fup;
+              return (
+                <li key={r.id} className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center md:px-5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">
+                      <Link href={`/customers/${cus?.id}`} className="hover:underline">
+                        {cus?.full_name}
+                      </Link>
+                      {r.status === "PENDING" && <Badge variant="warning" className="ml-2">Waiting for you</Badge>}
+                    </p>
+                    <p className="tabular text-xs text-muted-foreground">
+                      <Link href={`/policies/${pol?.id}`} className="text-indigo-600 hover:underline">
+                        {pol?.policy_number}
+                      </Link>{" "}
+                      · F.U.P. {formatMonth(r.from_fup)} → <span className="font-semibold text-emerald-700">{formatMonth(r.to_fup)}</span> · marked{" "}
+                      {formatDateTime(r.created_at)}
+                    </p>
+                  </div>
+                  {canRevert && pol && <RevertFupButton policyId={pol.id} fup={pol.first_unpaid_premium} label="Move back" size="sm" />}
+                  {r.status === "PENDING" && (
+                    <Button size="sm" variant="outline" asChild>
+                      <Link href="/fup-requests?status=PENDING">Review</Link>
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">

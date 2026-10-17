@@ -14,6 +14,9 @@ import { displayFieldValue } from "@/lib/utils/display";
 import { ShareActions } from "@/components/share-actions";
 import { UpdateFupButton } from "@/components/policies/update-fup-button";
 import { FupRequestActions } from "@/components/policies/fup-request-actions";
+import { RevertFupButton } from "@/components/policies/revert-fup-button";
+import { PolicyStatusBadge } from "@/components/policies/policy-status-badge";
+import { planName } from "@/lib/lic-plans";
 import { policyShareText, whatsappLink } from "@/lib/services/share-text";
 import { CopyButton } from "@/components/copy-button";
 import { PremiumCalendar } from "@/components/policies/premium-calendar";
@@ -51,9 +54,11 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
       .limit(36),
     supabase
       .from("fup_update_requests")
-      .select("id, from_fup, to_fup, payment_date, note, created_at")
+      .select("id, status, from_fup, to_fup, payment_date, note, created_at")
       .eq("policy_id", id)
-      .eq("status", "PENDING")
+      .in("status", ["PENDING", "APPLIED"])
+      .order("created_at", { ascending: false })
+      .limit(1)
       .maybeSingle(),
   ]);
 
@@ -74,6 +79,7 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
         actions={
           <>
             <UpdateFupButton policyId={p.id} fup={p.first_unpaid_premium} mode={p.payment_mode} doc={p.date_of_commencement} />
+            <RevertFupButton policyId={p.id} fup={p.first_unpaid_premium} />
             <ShareActions
               text={policyShareText(p)}
               whatsappHref={whatsappLink(policyShareText(p), (p.customers as { mobile_number?: string | null } | null)?.mobile_number)}
@@ -89,7 +95,20 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
         }
       />
 
-      {pendingReq && (
+      {pendingReq?.status === "APPLIED" && pendingReq.to_fup === p.first_unpaid_premium && (
+        <Card className="mb-4 flex flex-col gap-3 border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 sm:flex-row sm:items-center">
+          <BellRing className="h-5 w-5 shrink-0 text-sky-600" />
+          <span className="flex-1">
+            The customer marked this premium paid on the portal on {formatDateTime(pendingReq.created_at)}
+            {pendingReq.payment_date ? ` (payment date ${formatDate(pendingReq.payment_date)})` : ""}
+            {pendingReq.note ? ` — “${pendingReq.note}”` : ""}. F.U.P. moved {formatMonth(pendingReq.from_fup)} →{" "}
+            <strong>{formatMonth(pendingReq.to_fup)}</strong>. If LIC has not received it, move it back.
+          </span>
+          <RevertFupButton policyId={p.id} fup={p.first_unpaid_premium} label="Move back" size="sm" />
+        </Card>
+      )}
+
+      {pendingReq?.status === "PENDING" && (
         <Card className="mb-4 flex flex-col gap-3 border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 sm:flex-row sm:items-center">
           <BellRing className="h-5 w-5 shrink-0 text-amber-600" />
           <span className="flex-1">
@@ -135,6 +154,7 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
               <Field label="Date of birth">{formatDate(customer?.date_of_birth)}</Field>
               <Field label="Agency code">{p.agency_code}</Field>
               <Field label="Plan/T/PT">{p.plan_term_premium_term ?? "—"}</Field>
+              {planName(p) && <Field label="Plan name">{planName(p)}</Field>}
               <Field label="Plan · Term · PPT">
                 {p.plan_number ?? "—"} · {p.policy_term ?? "—"} · {p.premium_paying_term ?? "—"}
               </Field>
@@ -146,9 +166,12 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
               <Field label="Source">
                 <Badge variant="neutral">{p.source.replace(/_/g, " ").toLowerCase()}</Badge>
               </Field>
+              <Field label="Policy status (LIC rules)" className="col-span-2 md:col-span-3">
+                <PolicyStatusBadge policy={p} detail />
+              </Field>
               {p.policy_status && (
-                <Field label="Status">
-                  <Badge variant="success">{p.policy_status}</Badge>
+                <Field label="Status in LIC record">
+                  <Badge variant="neutral">{p.policy_status}</Badge>
                 </Field>
               )}
               <Field label="Last updated">{formatDateTime(p.updated_at)}</Field>

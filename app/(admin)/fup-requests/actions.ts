@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireAdminAction } from "@/lib/auth/admin";
 import { writeAudit } from "@/lib/services/audit";
 import { formatMonth } from "@/lib/utils/format";
+import { prevFupMonth } from "@/lib/utils/normalize";
 import type { ActionResult } from "@/app/(admin)/customers/actions";
 
 function refresh(policyId?: string) {
@@ -61,6 +62,71 @@ export async function approveFupRequestAction(requestId: string): Promise<Action
     await writeAudit(ctx, "fup_request.approved", "policy", p.id, { policy_number: p.policy_number, from: r.from_fup, to: r.to_fup });
     refresh(p.id);
     return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * Moves a policy's F.U.P. back to its previous value (from the F.U.P. history; if there is
+ * none, one installment earlier by payment mode). A customer self-update that produced the
+ * current F.U.P. is marked REVERTED so the customer sees the agent's note.
+ */
+export async function revertFupAction(policyId: string, reason = ""): Promise<ActionResult<{ fup: string }>> {
+  if (!z.string().uuid().safeParse(policyId).success) return { ok: false, error: "Invalid policy" };
+  const note = reason.trim().slice(0, 300);
+  try {
+    const ctx = await requireAdminAction();
+    const { data: p } = await ctx.supabase
+      .from("policies")
+      .select("id, customer_id, policy_number, payment_mode, first_unpaid_premium")
+      .eq("id", policyId)
+      .maybeSingle();
+    if (!p) return { ok: false, error: "Policy not found" };
+    const current = p.first_unpaid_premium as string | null;
+    if (!current) return { ok: false, error: "This policy has no F.U.P. to move back." };
+
+    const { data: last } = await ctx.supabase
+      .from("policy_update_history")
+      .select("previous_value")
+      .eq("policy_id", p.id)
+      .eq("field_name", "policy.first_unpaid_premium")
+      .eq("new_value", current)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const fromHistory = last?.previous_value && /^\d{4}-\d{2}-\d{2}$/.test(last.previous_value) ? last.previous_value : null;
+    const target = fromHistory && fromHistory < current ? fromHistory : prevFupMonth(current, p.payment_mode);
+    if (!target || target >= current) return { ok: false, error: "No earlier F.U.P. to go back to (payment mode missing?)." };
+
+    const { data: moved, error } = await ctx.supabase
+      .from("policies")
+      .update({ first_unpaid_premium: target, first_unpaid_premium_source: "Moved back by agent" })
+      .eq("id", p.id)
+      .eq("first_unpaid_premium", current)
+      .select("id");
+    if (error) return { ok: false, error: error.message };
+    if (!moved?.length) return { ok: false, error: "F.U.P. changed in the meantime. Refresh and try again." };
+
+    await ctx.supabase.from("policy_update_history").insert({
+      policy_id: p.id,
+      customer_id: p.customer_id,
+      field_name: "policy.first_unpaid_premium",
+      previous_value: current,
+      new_value: target,
+      updated_by: ctx.userId,
+      update_reason: `F.U.P. moved back by agent${note ? ` — ${note}` : ""}`,
+    });
+    await ctx.supabase
+      .from("fup_update_requests")
+      .update({ status: "REVERTED", decided_by: ctx.userId, decision_note: note || null })
+      .eq("policy_id", p.id)
+      .eq("status", "APPLIED")
+      .eq("to_fup", current);
+    await writeAudit(ctx, "policy.fup_moved_back", "policy", p.id, { policy_number: p.policy_number, from: current, to: target, reason: note });
+    refresh(p.id);
+    revalidatePath("/reminders");
+    return { ok: true, data: { fup: target } };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

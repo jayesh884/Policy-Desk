@@ -15,6 +15,10 @@ const nextConfig: NextConfig = {
   // The floating dev badge overlapped the mobile bottom navigation; build errors still show as an overlay.
   devIndicators: false,
   serverExternalPackages: ["unpdf", "jspdf", "jspdf-autotable"],
+  // The full backup embeds the schema migrations; ship them with that route on serverless hosts.
+  outputFileTracingIncludes: {
+    "/backup/download": ["./supabase/migrations/**/*.sql"],
+  },
   experimental: {
     serverActions: {
       // Vercel caps request bodies at 4.5 MB; uploads are validated to 4 MB in lib/importers/file-validation.ts.

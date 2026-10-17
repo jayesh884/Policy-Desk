@@ -16,6 +16,27 @@ import { submitFupRequestAction } from "../actions";
 import { CopyButton } from "@/components/copy-button";
 import { PremiumCalendar } from "@/components/policies/premium-calendar";
 import { Celebration } from "@/components/portal/celebration";
+import { STATUS_TONE, type PolicyStatus } from "@/lib/utils/policy-status";
+
+function statusDetail(s: PolicyStatus, t: (typeof PORTAL_DICT)["en"]): string | null {
+  const d = (v: string | null) => (v ? formatDate(v) : "—");
+  switch (s.code) {
+    case "INFORCE":
+      return t.stDetail.INFORCE(d(s.dueDate));
+    case "GRACE":
+      return t.stDetail.GRACE(d(s.dueDate), d(s.graceEnd));
+    case "LAPSED":
+      return t.stDetail.LAPSED(d(s.dueDate), s.revivalOpen ? d(s.revivalUntil) : null);
+    case "PAID_UP":
+      return t.stDetail.PAID_UP(s.revivalOpen ? d(s.revivalUntil) : null);
+    case "FULLY_PAID":
+      return t.stDetail.FULLY_PAID();
+    case "MATURED":
+      return t.stDetail.MATURED();
+    default:
+      return null;
+  }
+}
 
 /** Paid up: no premium due at all, or the F.U.P. is after the current month. */
 function isPaidUp(p: PortalPolicy, month: string): boolean {
@@ -51,8 +72,10 @@ export interface PortalPolicy {
   due_list_flag: string | null;
   maturity_date: string | null;
   no_premium_due: boolean;
+  plan_name: string | null;
+  lic_status: PolicyStatus;
   pending: { created_at: string; to_fup: string } | null;
-  lastRejected: { reason: string } | null;
+  lastRejected: { reason: string; kind: "rejected" | "reverted" } | null;
   timeline: TimelineEntry[];
 }
 
@@ -216,7 +239,8 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
                   <div className="space-y-2">
                     {p.lastRejected && (
                       <p className="flex items-start gap-2 text-xs font-medium text-rose-700">
-                        <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {t.rejectedBanner(p.lastRejected.reason)}
+                        <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{" "}
+                        {p.lastRejected.kind === "reverted" ? t.revertedBanner(p.lastRejected.reason) : t.rejectedBanner(p.lastRejected.reason)}
                       </p>
                     )}
                     <button type="button" onClick={() => setShowNext(true)} className="inline-flex items-center gap-2 text-sm font-semibold text-indigo-700">
@@ -232,7 +256,7 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
                         const res = await submitFupRequestAction({ policyId: p.key, paymentDate, note });
                         if (!res.ok) toast.error(t[res.error]);
                         else {
-                          toast.success(t.sentOk);
+                          toast.success(`${t.sentOk} (${formatMonth(res.to)})`);
                           setShowNext(false);
                           router.refresh();
                         }
@@ -367,6 +391,13 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
               </span>
             </Field>
             <Field label={t.policyholder}>{p.policyholder_name}</Field>
+            {p.plan_name && <Field label={t.planName}>{p.plan_name}</Field>}
+            <Field label={t.policyStatus} className="col-span-2 sm:col-span-3">
+              <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1", STATUS_TONE[p.lic_status.code])}>
+                {t.stLabel[p.lic_status.code]}
+              </span>
+              {statusDetail(p.lic_status, t) && <span className="mt-1 block text-xs font-normal text-slate-500">{statusDetail(p.lic_status, t)}</span>}
+            </Field>
             <Field label={t.planTerm}>
               {p.plan_term_premium_term ?? "—"}
               {p.policy_term && p.plan_number ? (

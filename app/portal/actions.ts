@@ -10,6 +10,7 @@ import { writeCustomerAudit } from "@/lib/services/audit";
 import { nextFupMonth, normalizeMobile, normalizePolicyNumber } from "@/lib/utils/normalize";
 import type { PortalErrorKey, PortalRequestErrorKey } from "@/lib/i18n/portal";
 import { revalidatePath } from "next/cache";
+import { addMonths, currentMonthIso } from "@/lib/utils/format";
 
 export type PortalState = { error?: PortalErrorKey };
 
@@ -34,7 +35,10 @@ export async function customerLoginAction(_prev: PortalState, formData: FormData
   const ip = await clientIpHash();
   const allowed =
     (await rateLimit(`portal-login:ip:${ip}`, 10, 900)) && (await rateLimit(`portal-login:policy:${hashKey(policyNumber)}`, 5, 900));
-  if (!allowed) return { error: "errTooMany" };
+  if (!allowed) {
+    await writeCustomerAudit(null, "portal.login_blocked", { reason: "rate_limited" });
+    return { error: "errTooMany" };
+  }
 
   const svc = createServiceClient();
   const { data: rows } = await svc
@@ -127,14 +131,15 @@ const requestSchema = z.object({
 });
 
 /**
- * Customer reports a paid installment. Creates a PENDING request for the agent;
- * the policy itself is only changed when the agent approves it.
+ * Customer marks an installment as paid. The F.U.P. moves forward by one installment at once
+ * (status APPLIED, with history); the agent sees it on the dashboard and can move it back.
+ * Only an installment that is due (or at most 3 months ahead) can be marked.
  */
 export async function submitFupRequestAction(input: {
   policyId: string;
   paymentDate?: string;
   note?: string;
-}): Promise<{ ok: true } | { ok: false; error: PortalRequestErrorKey }> {
+}): Promise<{ ok: true; to: string } | { ok: false; error: PortalRequestErrorKey }> {
   const session = await getCustomerSession();
   if (!session) return { ok: false, error: "errGeneric" };
   const parsed = requestSchema.safeParse(input);
@@ -144,26 +149,54 @@ export async function submitFupRequestAction(input: {
   const svc = createServiceClient();
   const { data: p } = await svc
     .from("policies")
-    .select("id, customer_id, first_unpaid_premium, payment_mode")
+    .select("id, customer_id, policy_number, first_unpaid_premium, payment_mode")
     .eq("id", parsed.data.policyId)
     .eq("customer_id", session.customerId) // only the customer's own policy
     .maybeSingle();
   if (!p) return { ok: false, error: "errGeneric" };
   // The new F.U.P. is computed on the server from the payment mode — never taken from the client.
-  const to = nextFupMonth(p.first_unpaid_premium, p.payment_mode);
-  if (!p.first_unpaid_premium || !to) return { ok: false, error: "errCannotUpdate" };
+  const from = p.first_unpaid_premium as string | null;
+  const to = nextFupMonth(from, p.payment_mode);
+  if (!from || !to) return { ok: false, error: "errCannotUpdate" };
+  if (from > addMonths(currentMonthIso(), 3)) return { ok: false, error: "errTooEarly" };
 
-  const { error } = await svc.from("fup_update_requests").insert({
-    policy_id: p.id,
-    customer_id: session.customerId,
-    from_fup: p.first_unpaid_premium,
-    to_fup: to,
-    payment_date: parsed.data.paymentDate || null,
-    note: parsed.data.note || null,
-  });
-  if (error) return { ok: false, error: error.code === "23505" ? "errAlreadyPending" : "errGeneric" };
+  // Optimistic: only moves if the F.U.P. is still the one the customer saw.
+  const { data: moved, error } = await svc
+    .from("policies")
+    .update({ first_unpaid_premium: to, first_unpaid_premium_source: "Marked paid by the customer on the portal" })
+    .eq("id", p.id)
+    .eq("first_unpaid_premium", from)
+    .select("id");
+  if (error) return { ok: false, error: "errGeneric" };
+  if (!moved?.length) return { ok: false, error: "errAlreadyUpdated" };
 
-  await writeCustomerAudit(session.customerId, "portal.fup_reported", { policy_id: p.id, from: p.first_unpaid_premium, to });
+  const paid = parsed.data.paymentDate ? ` (paid ${parsed.data.paymentDate.split("-").reverse().join("/")})` : "";
+  const note = parsed.data.note ? ` — ${parsed.data.note}` : "";
+  await Promise.all([
+    svc.from("fup_update_requests").insert({
+      policy_id: p.id,
+      customer_id: session.customerId,
+      from_fup: from,
+      to_fup: to,
+      payment_date: parsed.data.paymentDate || null,
+      note: parsed.data.note || null,
+      status: "APPLIED",
+    }),
+    svc.from("policy_update_history").insert({
+      policy_id: p.id,
+      customer_id: session.customerId,
+      field_name: "policy.first_unpaid_premium",
+      previous_value: from,
+      new_value: to,
+      updated_by: null,
+      update_reason: `Customer marked premium paid on the portal${paid}${note}`,
+    }),
+  ]);
+  await writeCustomerAudit(session.customerId, "portal.fup_marked_paid", { policy_id: p.id, policy_number: p.policy_number, from, to });
+
   revalidatePath("/portal/policies");
-  return { ok: true };
+  revalidatePath("/dashboard");
+  revalidatePath("/fup-requests");
+  revalidatePath(`/policies/${p.id}`);
+  return { ok: true, to };
 }

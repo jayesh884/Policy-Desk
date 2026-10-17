@@ -30,6 +30,7 @@ export async function updateProfileAction(fullName: string): Promise<ActionResul
     const ctx = await requireAdminAction();
     const { error } = await ctx.supabase.from("admin_users").update({ full_name: name }).eq("user_id", ctx.userId);
     if (error) return { ok: false, error: "Profile could not be updated" };
+    await writeAudit(ctx, "admin.profile_updated", null, null, { full_name: name });
     revalidatePath("/", "layout");
     return { ok: true };
   } catch (e) {

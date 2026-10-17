@@ -12,6 +12,7 @@ const ADMIN_PREFIXES = [
   "/fup-requests",
   "/audit-logs",
   "/portal-access",
+  "/backup",
   "/settings",
   "/more",
 ];
@@ -87,6 +88,7 @@ export const config = {
     "/fup-requests/:path*",
     "/audit-logs/:path*",
     "/portal-access/:path*",
+    "/backup/:path*",
     "/settings/:path*",
     "/more/:path*",
   ],

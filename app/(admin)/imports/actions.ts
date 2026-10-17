@@ -62,6 +62,7 @@ export async function setDecisionAction(batchId: string, recordIds: string[], de
       .eq("batch_id", batchId)
       .in("id", recordIds);
     if (error) return { ok: false, error: error.message };
+    await writeAudit(ctx, "import.decision", "import_batch", batchId, { decision, records: recordIds.length });
     await refreshBatchCounts(ctx, batchId);
     revalidatePath(`/imports/${batchId}`);
     return { ok: true };

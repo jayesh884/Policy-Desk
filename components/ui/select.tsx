@@ -49,6 +49,7 @@ export function Select({
 }) {
   const items = emptyLabel !== undefined ? [{ value: EMPTY, label: emptyLabel }, ...options] : options;
   const current = value === "" ? (emptyLabel !== undefined ? EMPTY : undefined) : value;
+  const selectedLabel = current === undefined ? undefined : items.find((o) => o.value === current)?.label;
 
   return (
     <SelectPrimitive.Root
@@ -69,7 +70,8 @@ export function Select({
         )}
       >
         <span className="min-w-0 truncate">
-          <SelectPrimitive.Value placeholder={placeholder ?? "Select…"} />
+          {/* Render the label ourselves so it also shows before hydration (Radix fills it only on the client). */}
+          <SelectPrimitive.Value placeholder={placeholder ?? "Select…"}>{selectedLabel}</SelectPrimitive.Value>
         </span>
         <SelectPrimitive.Icon asChild>
           <ChevronDown className="h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 group-data-[state=open]:rotate-180" />

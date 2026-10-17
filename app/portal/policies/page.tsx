@@ -7,6 +7,8 @@ import { getPortalLang } from "@/lib/i18n/server";
 import { formatDate } from "@/lib/utils/format";
 import { PolicyViewer, type PortalPolicy, type TimelineEntry } from "./policy-viewer";
 import { ContactCard } from "@/components/portal/contact-card";
+import { planName } from "@/lib/lic-plans";
+import { policyStatus } from "@/lib/utils/policy-status";
 import { dueDateFromFup } from "@/lib/utils/normalize";
 
 export const metadata = { title: "My policies" };
@@ -14,7 +16,8 @@ export const metadata = { title: "My policies" };
 function sourceOf(reason: string): TimelineEntry["kind"] {
   if (reason.startsWith("Premium Due List import")) return "dueList";
   if (reason.startsWith("Commission Bill import")) return "commission";
-  if (reason.startsWith("Customer-reported payment confirmed")) return "customer";
+  if (reason.startsWith("Customer-reported payment confirmed") || reason.startsWith("Customer marked premium paid")) return "customer";
+  if (reason.startsWith("F.U.P. moved back")) return "correction";
   if (reason.startsWith("Excel Master import")) return "master";
   if (reason.startsWith("Manual correction")) return "correction";
   return "agent";
@@ -89,8 +92,13 @@ export default async function PortalPoliciesPage() {
       due_list_flag: p.due_list_flag,
       maturity_date: p.maturity_date,
       no_premium_due: p.policy_status === "No premium due",
+      plan_name: planName(p),
+      lic_status: policyStatus(p),
       pending: pending ? { created_at: pending.created_at as string, to_fup: pending.to_fup as string } : null,
-      lastRejected: latest && latest.status === "REJECTED" ? { reason: (latest.decision_note as string | null) ?? "" } : null,
+      lastRejected:
+        latest && (latest.status === "REJECTED" || latest.status === "REVERTED")
+          ? { reason: (latest.decision_note as string | null) ?? "", kind: latest.status === "REVERTED" ? ("reverted" as const) : ("rejected" as const) }
+          : null,
       timeline,
     };
   });

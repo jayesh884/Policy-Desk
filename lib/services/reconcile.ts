@@ -8,7 +8,7 @@
  *
  * Field-ownership rules (see README "Data source priority"):
  *   Excel Master    -> baseline policy + customer fields. Never moves F.U.P. backwards.
- *   Premium Due     -> F.U.P. and due-list bookkeeping only. Older F.U.P. = conflict.
+ *   Premium Due     -> F.U.P. and due-list bookkeeping only. F.U.P. only moves forward.
  *   Commission Bill -> recorded as commission entries. Commission for a DueDt means that
  *                      installment is paid, so F.U.P. moves (forward only) to the next installment.
  */
@@ -436,7 +436,8 @@ export function reconcileDueList(file: ParsedFile<DueListValue>, snapshot: Snaps
       const changes: Record<string, FieldChange> = {};
       const cmp = existing.first_unpaid_premium ? compareMonths(v.first_unpaid_premium, existing.first_unpaid_premium) : 1;
 
-      if (cmp !== 0) {
+      // F.U.P. only ever moves forward; an older due-list F.U.P. leaves the stored one untouched.
+      if (cmp > 0) {
         changes["policy.first_unpaid_premium"] = { old: existing.first_unpaid_premium, new: v.first_unpaid_premium };
         if (!sameValue(existing.first_unpaid_premium_source, v.first_unpaid_premium_source)) {
           changes["policy.first_unpaid_premium_source"] = { old: existing.first_unpaid_premium_source, new: v.first_unpaid_premium_source };
@@ -492,17 +493,16 @@ export function reconcileDueList(file: ParsedFile<DueListValue>, snapshot: Snaps
       if (cmp > 0) {
         rec.classification = "FUP_CHANGED";
         rec.decision = "APPROVED";
-      } else if (cmp === 0) {
+      } else {
         rec.classification = filled.length ? "CHANGED" : "UNCHANGED";
         rec.decision = "APPROVED";
-      } else {
-        rec.classification = "CONFLICT";
-        rec.decision = "PENDING";
-        rec.conflict_details.push(
-          `Due list F.U.P. ${monthToDisplay(v.first_unpaid_premium)} is EARLIER than stored ${monthToDisplay(existing.first_unpaid_premium)}. Approve only if the stored value is wrong.`,
-        );
+        if (cmp < 0) {
+          rec.notes.push(
+            `Due list F.U.P. ${monthToDisplay(v.first_unpaid_premium)} is earlier than stored ${monthToDisplay(existing.first_unpaid_premium)} (already updated, e.g. paid or marked by the customer). F.U.P. is never moved back — stored value kept.`,
+          );
+        }
       }
-      if (rec.conflict_details.length && rec.classification !== "CONFLICT") {
+      if (rec.conflict_details.length) {
         rec.classification = "MANUAL_REVIEW";
         rec.decision = "PENDING";
       }
