@@ -220,7 +220,28 @@ export async function linkPolicyCustomerAction(policyId: string, customerId: str
       update_reason: customerId ? "Linked to customer" : "Unlinked from customer",
     });
     await writeAudit(ctx, "policy.customer_linked", "policy", policyId, { from: before.customer_id, to: customerId });
+
+    // The old profile may now have no policies: carry its contact details over and retire it,
+    // so the Customers list does not show an empty duplicate.
+    if (before.customer_id) {
+      const { count } = await ctx.supabase.from("policies").select("id", { count: "exact", head: true }).eq("customer_id", before.customer_id);
+      if (!count) {
+        if (customerId) {
+          const [{ data: oldC }, { data: newC }] = await Promise.all([
+            ctx.supabase.from("customers").select("mobile_number, email, address").eq("id", before.customer_id).maybeSingle(),
+            ctx.supabase.from("customers").select("mobile_number, email, address").eq("id", customerId).maybeSingle(),
+          ]);
+          const fill = Object.fromEntries(
+            (["mobile_number", "email", "address"] as const).filter((k) => oldC?.[k] && !newC?.[k]).map((k) => [k, oldC![k]]),
+          );
+          if (Object.keys(fill).length) await ctx.supabase.from("customers").update(fill).eq("id", customerId);
+        }
+        await ctx.supabase.from("customers").update({ is_active: false, portal_enabled: false }).eq("id", before.customer_id);
+        await writeAudit(ctx, "customer.deactivated_empty", "customer", before.customer_id, { reason: "last policy linked to another customer", to: customerId });
+      }
+    }
     revalidatePath(`/policies/${policyId}`);
+    revalidatePath("/customers");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

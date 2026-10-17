@@ -29,6 +29,8 @@ function statusDetail(s: PolicyStatus, t: (typeof PORTAL_DICT)["en"]): string | 
       return t.stDetail.LAPSED(d(s.dueDate), s.revivalOpen ? d(s.revivalUntil) : null);
     case "PAID_UP":
       return t.stDetail.PAID_UP(s.revivalOpen ? d(s.revivalUntil) : null);
+    case "CLOSED":
+      return t.stDetail.CLOSED(s.paidUpValue);
     case "FULLY_PAID":
       return t.stDetail.FULLY_PAID();
     case "MATURED":
@@ -73,6 +75,9 @@ export interface PortalPolicy {
   maturity_date: string | null;
   no_premium_due: boolean;
   plan_name: string | null;
+  maturity_amount: number | null;
+  nominee: string | null;
+  sb: { count: number; total: number; next: { date: string; amount: number } | null } | null;
   lic_status: PolicyStatus;
   pending: { created_at: string; to_fup: string } | null;
   lastRejected: { reason: string; kind: "rejected" | "reverted" } | null;
@@ -410,6 +415,14 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
             <Field label={t.paymentMode}>{mode}</Field>
             <Field label={t.doc}>{formatDate(p.date_of_commencement)}</Field>
             <Field label={t.maturity}>{formatDate(p.maturity_date)}</Field>
+            {p.maturity_amount !== null && <Field label={t.maturityAmount}>{formatINR(p.maturity_amount, true)}</Field>}
+            {p.nominee && <Field label={t.nominee}>{p.nominee}</Field>}
+            {p.sb && (
+              <Field label={t.nextSb} className="col-span-2 sm:col-span-1">
+                {p.sb.next ? `${formatINR(p.sb.next.amount, true)} · ${formatDate(p.sb.next.date)}` : "—"}
+                <span className="block text-xs font-normal text-slate-500">{t.sbSummary(p.sb.count, formatINR(p.sb.total, true))}</span>
+              </Field>
+            )}
             <Field label={t.fup}>{noPremium ? t.noPremiumDue : formatMonth(p.first_unpaid_premium)}</Field>
           </dl>
           <p className="mt-5 text-xs leading-relaxed text-slate-500">{t.disclaimer}</p>

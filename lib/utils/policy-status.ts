@@ -5,15 +5,16 @@ import { planInfo } from "../lic-plans.ts";
  * Policy status from D.O.C., F.U.P., mode, PPT and maturity, following LIC's general rules:
  *  - In force:      next due date not reached yet.
  *  - Grace period:  due date passed, within grace (Monthly 15 days, other modes 30 days).
- *  - Lapsed:        grace over, premium unpaid. Revival is possible within 2 years of the
- *                   F.U.P. for policies issued from 1 Jan 2014 (5 years for older policies).
+ *  - Lapsed:        grace over, premium unpaid; can be revived within 5 years of the F.U.P.
  *  - Paid-up:       lapsed after at least 3 full years of premiums (non-term plans): the
- *                   policy keeps a reduced paid-up value.
+ *                   policy keeps a reduced paid-up value; revivable within 5 years.
+ *  - Closed:        F.U.P. more than 5 years old — revival is no longer possible (a paid-up
+ *                   policy still keeps its reduced paid-up value until maturity).
  *  - Fully paid:    premium paying term complete — in force till maturity, no more premium.
  *  - Matured:       maturity date reached.
  * These are guidelines; exact rights depend on the plan's policy conditions.
  */
-export type PolicyStatusCode = "INFORCE" | "GRACE" | "LAPSED" | "PAID_UP" | "FULLY_PAID" | "MATURED" | "UNKNOWN";
+export type PolicyStatusCode = "INFORCE" | "GRACE" | "LAPSED" | "PAID_UP" | "CLOSED" | "FULLY_PAID" | "MATURED" | "UNKNOWN";
 
 export interface PolicyStatus {
   code: PolicyStatusCode;
@@ -22,6 +23,8 @@ export interface PolicyStatus {
   graceEnd: string | null;
   revivalUntil: string | null;
   revivalOpen: boolean;
+  /** CLOSED only: the policy had acquired a reduced paid-up value before lapsing. */
+  paidUpValue: boolean;
 }
 
 export interface StatusPolicy {
@@ -60,7 +63,7 @@ function monthsBetween(a: string, b: string): number {
 }
 
 export function policyStatus(p: StatusPolicy, today = todayIst()): PolicyStatus {
-  const base = { dueDate: null, graceEnd: null, revivalUntil: null, revivalOpen: false };
+  const base = { dueDate: null, graceEnd: null, revivalUntil: null, revivalOpen: false, paidUpValue: false };
   if (p.maturity_date && p.maturity_date <= today) return { code: "MATURED", ...base };
   if (p.payment_mode === "Single") return { code: "FULLY_PAID", ...base };
 
@@ -80,15 +83,15 @@ export function policyStatus(p: StatusPolicy, today = todayIst()): PolicyStatus 
   const graceEnd = addDays(due, GRACE_DAYS[p.payment_mode ?? ""] ?? 30);
   if (today <= graceEnd) return { code: "GRACE", ...base, dueDate: due, graceEnd };
 
-  const issuedFrom2014 = !p.date_of_commencement || p.date_of_commencement >= "2014-01-01";
-  let revivalUntil = addYears(due, issuedFrom2014 ? 2 : 5);
+  let revivalUntil = addYears(due, 5);
   if (p.maturity_date && p.maturity_date < revivalUntil) revivalUntil = p.maturity_date;
   const revivalOpen = today <= revivalUntil;
 
   const yearsPaid = p.date_of_commencement ? monthsBetween(p.date_of_commencement, fup) / 12 : 0;
   const isTerm = planInfo(p)?.kind === "term";
-  const code: PolicyStatusCode = yearsPaid >= 3 && !isTerm ? "PAID_UP" : "LAPSED";
-  return { code, dueDate: due, graceEnd, revivalUntil, revivalOpen };
+  const paidUpValue = yearsPaid >= 3 && !isTerm;
+  if (!revivalOpen) return { code: "CLOSED", dueDate: due, graceEnd, revivalUntil, revivalOpen, paidUpValue };
+  return { code: paidUpValue ? "PAID_UP" : "LAPSED", dueDate: due, graceEnd, revivalUntil, revivalOpen, paidUpValue };
 }
 
 const d = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "—");
@@ -101,16 +104,15 @@ export function statusText(s: PolicyStatus): { label: string; detail: string } {
     case "GRACE":
       return { label: "Grace period", detail: `Premium due ${d(s.dueDate)} · pay by ${d(s.graceEnd)} to keep cover` };
     case "LAPSED":
-      return {
-        label: "Lapsed",
-        detail: s.revivalOpen ? `Unpaid since ${d(s.dueDate)} · revival possible till ${d(s.revivalUntil)}` : `Unpaid since ${d(s.dueDate)} · revival period over`,
-      };
+      return { label: "Lapsed", detail: `Unpaid since ${d(s.dueDate)} · revival possible till ${d(s.revivalUntil)}` };
     case "PAID_UP":
+      return { label: "Paid-up (reduced)", detail: `3+ years paid, then stopped · reduced paid-up value · revival possible till ${d(s.revivalUntil)}` };
+    case "CLOSED":
       return {
-        label: "Paid-up (reduced)",
-        detail: s.revivalOpen
-          ? `3+ years paid, then stopped · reduced paid-up value · revival possible till ${d(s.revivalUntil)}`
-          : "3+ years paid, then stopped · reduced paid-up value",
+        label: "Closed",
+        detail: s.paidUpValue
+          ? `Unpaid since ${d(s.dueDate)} (5+ years) · cannot be revived · reduced paid-up value payable at maturity`
+          : `Unpaid since ${d(s.dueDate)} (5+ years) · cannot be revived`,
       };
     case "FULLY_PAID":
       return { label: "Fully paid", detail: "Premium paying term complete · in force till maturity" };
@@ -127,6 +129,7 @@ export const STATUS_TONE: Record<PolicyStatusCode, string> = {
   GRACE: "bg-amber-50 text-amber-700 ring-amber-200",
   LAPSED: "bg-rose-50 text-rose-700 ring-rose-200",
   PAID_UP: "bg-orange-50 text-orange-700 ring-orange-200",
+  CLOSED: "bg-slate-200 text-slate-700 ring-slate-300",
   FULLY_PAID: "bg-teal-50 text-teal-700 ring-teal-200",
   MATURED: "bg-violet-50 text-violet-700 ring-violet-200",
   UNKNOWN: "bg-slate-100 text-slate-600 ring-slate-200",

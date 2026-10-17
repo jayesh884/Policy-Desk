@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, BellRing, History, Pencil, ReceiptIndianRupee, FileText } from "lucide-react";
+import { AlertTriangle, BellRing, Gift, History, Pencil, ReceiptIndianRupee, FileText } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/admin";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Table, TBody, TD, TH, THead, TR } from "@/components/ui/primitives";
@@ -17,6 +17,8 @@ import { FupRequestActions } from "@/components/policies/fup-request-actions";
 import { RevertFupButton } from "@/components/policies/revert-fup-button";
 import { PolicyStatusBadge } from "@/components/policies/policy-status-badge";
 import { planName } from "@/lib/lic-plans";
+import { todayIst } from "@/lib/utils/policy-status";
+import { cn } from "@/lib/utils/cn";
 import { policyShareText, whatsappLink } from "@/lib/services/share-text";
 import { CopyButton } from "@/components/copy-button";
 import { PremiumCalendar } from "@/components/policies/premium-calendar";
@@ -31,7 +33,7 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
   const { data: p } = await supabase.from("policies").select("*, customers(id, full_name, mobile_number, date_of_birth)").eq("id", id).maybeSingle();
   if (!p) notFound();
 
-  const [{ data: history }, { data: dues }, { data: commissions }, { data: pendingReq }] = await Promise.all([
+  const [{ data: history }, { data: dues }, { data: commissions }, { data: pendingReq }, { data: sbRows }] = await Promise.all([
     supabase
       .from("policy_update_history")
       .select("id, field_name, previous_value, new_value, updated_at, update_reason, source_import_id")
@@ -60,7 +62,13 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    supabase.from("survival_benefits").select("installment_no, due_date, amount").eq("policy_id", id).order("installment_no"),
   ]);
+  const today = todayIst();
+  const sb = sbRows ?? [];
+  const nextSb = sb.find((s) => s.due_date >= today) ?? null;
+  const sbTotal = sb.reduce((a, s) => a + Number(s.amount), 0);
+  const sbReceived = sb.filter((s) => s.due_date < today);
 
   const customer = p.customers as { id: string; full_name: string; date_of_birth: string | null } | null;
   const nextDue = dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement);
@@ -224,6 +232,69 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
           </CardContent>
         </Card>
       </div>
+
+      <Card className="mt-4">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Gift className="h-4 w-4 text-indigo-600" /> Benefits & nominee
+          </CardTitle>
+          {p.details_synced_at && <CardDescription>From the agent app (LIC data), updated {formatDateTime(p.details_synced_at)}</CardDescription>}
+        </CardHeader>
+        <CardContent>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4">
+            <Field label="Maturity amount (approx.)">{p.maturity_amount !== null && Number(p.maturity_amount) > 0 ? formatINR(p.maturity_amount, true) : "—"}</Field>
+            <Field label="Maturity date">{formatDate(p.maturity_date)}</Field>
+            {p.age100_benefit !== null && <Field label="On age 100">{formatINR(p.age100_benefit, true)}</Field>}
+            <Field label="Last premium due">{formatDate(p.last_premium_date)}</Field>
+            <Field label="Nominee">
+              {p.nominee_name ?? "—"}
+              {(p.nominee_relation || p.nominee_age) && (
+                <span className="block text-xs font-normal text-muted-foreground">
+                  {[p.nominee_relation, p.nominee_age ? `${p.nominee_age} yrs` : null].filter(Boolean).join(" · ")}
+                </span>
+              )}
+            </Field>
+            {p.revival_amount !== null && Number(p.revival_amount) > 0 && (
+              <Field label="Revival amount (with late fee)">
+                {formatINR(p.revival_amount)}
+                {p.revival_late_fee ? <span className="block text-xs font-normal text-muted-foreground">late fee {formatINR(p.revival_late_fee)}</span> : null}
+              </Field>
+            )}
+            {p.late_fee_upto && <Field label="Late fee upto">{formatDate(p.late_fee_upto)}</Field>}
+          </dl>
+
+          {sb.length > 0 && (
+            <div className="mt-5 rounded-xl border bg-slate-50/60 p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="font-semibold text-slate-900">Survival benefits ({sb.length} installments)</p>
+                <p className="text-sm text-muted-foreground">
+                  Total {formatINR(sbTotal, true)} · {sbReceived.length} already due
+                </p>
+              </div>
+              {nextSb && (
+                <p className="mt-2 text-sm">
+                  Next: <strong>{formatINR(nextSb.amount, true)}</strong> on <strong>{formatDate(nextSb.due_date)}</strong> (installment {nextSb.installment_no})
+                </p>
+              )}
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {sb.slice(0, 60).map((s) => (
+                  <span
+                    key={s.installment_no}
+                    title={`Installment ${s.installment_no}: ${formatINR(s.amount, true)}`}
+                    className={cn(
+                      "tabular rounded-md px-2 py-1 text-xs ring-1",
+                      s.due_date < today ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : s === nextSb ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200",
+                    )}
+                  >
+                    {formatDate(s.due_date)} · {formatINR(s.amount, true)}
+                  </span>
+                ))}
+                {sb.length > 60 && <span className="px-2 py-1 text-xs text-muted-foreground">+{sb.length - 60} more</span>}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Card className="mt-4">
         <CardHeader>

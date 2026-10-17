@@ -14,6 +14,7 @@ import {
   BellRing,
   MessageCircle,
   DatabaseBackup,
+  Gift,
   type LucideIcon,
 } from "lucide-react";
 
@@ -32,6 +33,7 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
       { href: "/policies", label: "Policy Master", icon: ScrollText },
       { href: "/dues", label: "Upcoming Dues", icon: CalendarClock },
       { href: "/reminders", label: "Reminders", icon: MessageCircle },
+      { href: "/benefits", label: "Benefits & Maturity", icon: Gift },
     ],
   },
   {

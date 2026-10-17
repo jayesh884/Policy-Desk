@@ -1,0 +1,88 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyClient = SupabaseClient<any, any, any>;
+
+/** Upcoming survival-benefit installments and maturities, merged into one dated list. */
+export interface BenefitRow {
+  kind: "sb" | "maturity";
+  date: string;
+  amount: number | null;
+  installment_no: number | null;
+  policy_id: string;
+  policy_number: string;
+  policyholder_name: string;
+  plan_term_premium_term: string | null;
+  plan_number: string | null;
+  customer_id: string | null;
+  customer_name: string | null;
+  mobile: string | null;
+}
+
+type Pol = {
+  id: string;
+  policy_number: string;
+  policyholder_name: string;
+  plan_term_premium_term: string | null;
+  plan_number: string | null;
+  maturity_date?: string | null;
+  maturity_amount?: number | null;
+  customers: { id: string; full_name: string; mobile_number: string | null } | null;
+};
+
+const POLICY_COLS = "id, policy_number, policyholder_name, plan_term_premium_term, plan_number, customers(id, full_name, mobile_number)";
+
+function fromPolicy(p: Pol) {
+  return {
+    policy_id: p.id,
+    policy_number: p.policy_number,
+    policyholder_name: p.policyholder_name,
+    plan_term_premium_term: p.plan_term_premium_term,
+    plan_number: p.plan_number,
+    customer_id: p.customers?.id ?? null,
+    customer_name: p.customers?.full_name ?? null,
+    mobile: p.customers?.mobile_number ?? null,
+  };
+}
+
+export async function loadBenefits(
+  supabase: AnyClient,
+  opts: { from: string; to: string; kinds: ("sb" | "maturity")[] },
+): Promise<BenefitRow[]> {
+  const out: BenefitRow[] = [];
+  if (opts.kinds.includes("sb")) {
+    for (let start = 0; ; start += 1000) {
+      const { data } = await supabase
+        .from("survival_benefits")
+        .select(`installment_no, due_date, amount, policies(${POLICY_COLS})`)
+        .gte("due_date", opts.from)
+        .lte("due_date", opts.to)
+        .order("due_date")
+        .range(start, start + 999);
+      for (const r of data ?? []) {
+        const p = r.policies as unknown as Pol | null;
+        if (!p) continue;
+        out.push({ kind: "sb", date: r.due_date as string, amount: Number(r.amount), installment_no: r.installment_no as number, ...fromPolicy(p) });
+      }
+      if (!data || data.length < 1000) break;
+    }
+  }
+  if (opts.kinds.includes("maturity")) {
+    for (let start = 0; ; start += 1000) {
+      const { data } = await supabase
+        .from("policies")
+        .select(`${POLICY_COLS}, maturity_date, maturity_amount`)
+        .gte("maturity_date", opts.from)
+        .lte("maturity_date", opts.to)
+        .order("maturity_date")
+        .range(start, start + 999);
+      for (const p of (data ?? []) as unknown as Pol[]) {
+        const amt = p.maturity_amount === null || p.maturity_amount === undefined ? null : Number(p.maturity_amount);
+        out.push({ kind: "maturity", date: p.maturity_date!, amount: amt && amt > 0 ? amt : null, installment_no: null, ...fromPolicy(p) });
+      }
+      if (!data || data.length < 1000) break;
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.policyholder_name.localeCompare(b.policyholder_name));
+}

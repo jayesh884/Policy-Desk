@@ -18,7 +18,8 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-5 flex min-w-0 flex-col gap-3 md:mb-6 lg:flex-row lg:items-end lg:justify-between">
-      <div className="min-w-0">
+      {/* Keeps a readable width; many action buttons wrap instead of squeezing the title. */}
+      <div className="min-w-0 lg:min-w-[300px] lg:max-w-[50%] lg:flex-1">
         {back && (
           <Link
             href={back.href}
@@ -36,7 +37,7 @@ export function PageHeader({
         )}
       </div>
       {actions && (
-        <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>
+        <div className="flex min-w-0 flex-wrap gap-2 lg:justify-end">{actions}</div>
       )}
     </div>
   );

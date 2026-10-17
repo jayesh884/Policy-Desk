@@ -8,7 +8,7 @@ import { FilterBar } from "@/components/filter-bar";
 import { PoliciesTable, type PolicyRow } from "@/components/policies/policies-table";
 import { buildHref, pageParam, sanitizeSearch } from "@/lib/utils/search";
 import { PAYMENT_MODES } from "@/lib/utils/normalize";
-import { applyPolicyFilters, describePolicyFilters, pickPolicyFilters } from "@/lib/services/policy-filters";
+import { applyPolicyFilters, describePolicyFilters, matchesStatus, pickPolicyFilters, STATUS_FILTER } from "@/lib/services/policy-filters";
 
 export const metadata = { title: "Policy Master" };
 const PAGE_SIZE = 25;
@@ -16,7 +16,7 @@ const PAGE_SIZE = 25;
 export default async function PoliciesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string; mode?: string; fup?: string; agency?: string; linked?: string; sort?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; mode?: string; fup?: string; agency?: string; linked?: string; sort?: string; status?: string }>;
 }) {
   const sp = await searchParams;
   const { supabase } = await requireAdmin();
@@ -25,20 +25,31 @@ export default async function PoliciesPage({
   const filters = pickPolicyFilters(sp);
   const exportQuery = buildHref("", { ...filters }).replace(/^\?/, "");
 
-  const query = applyPolicyFilters(
-    supabase
-      .from("policies")
-      .select(
-        "id, policy_number, agency_code, policyholder_name, customer_id, plan_term_premium_term, plan_number, premium_paying_term, maturity_date, policy_status, sum_assured, payment_mode, premium_amount, first_unpaid_premium, date_of_commencement",
-        { count: "exact" },
-      ),
-    filters,
-  ).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  const COLS =
+    "id, policy_number, agency_code, policyholder_name, customer_id, plan_term_premium_term, plan_number, premium_paying_term, maturity_date, policy_status, sum_assured, payment_mode, premium_amount, first_unpaid_premium, date_of_commencement";
+  const byStatus = !!(filters.status && STATUS_FILTER[filters.status]);
 
-  const [{ data, count, error }, { data: codes }] = await Promise.all([
-    query,
-    supabase.from("agency_codes").select("code").order("code"),
-  ]);
+  // Status is computed from the policy, so with a status filter every match is fetched and filtered here.
+  async function load(): Promise<{ data: PolicyRow[]; count: number; error: { message: string } | null }> {
+    if (!byStatus) {
+      const r = await applyPolicyFilters(supabase.from("policies").select(COLS, { count: "exact" }), filters).range(
+        (page - 1) * PAGE_SIZE,
+        page * PAGE_SIZE - 1,
+      );
+      return { data: (r.data ?? []) as PolicyRow[], count: r.count ?? 0, error: r.error };
+    }
+    const all: PolicyRow[] = [];
+    for (let from = 0; ; from += 1000) {
+      const r = await applyPolicyFilters(supabase.from("policies").select(COLS), filters).range(from, from + 999);
+      if (r.error) return { data: [], count: 0, error: r.error };
+      all.push(...((r.data ?? []) as PolicyRow[]));
+      if (!r.data || r.data.length < 1000) break;
+    }
+    const matched = all.filter((p) => matchesStatus(p, filters.status));
+    return { data: matched.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), count: matched.length, error: null };
+  }
+
+  const [{ data, count, error }, { data: codes }] = await Promise.all([load(), supabase.from("agency_codes").select("code").order("code")]);
 
   return (
     <>
@@ -69,6 +80,12 @@ export default async function PoliciesPage({
         <FilterBar
           placeholder="Search policy number or policyholder name"
           filters={[
+            {
+              name: "status",
+              label: "Any status",
+              wide: true,
+              options: Object.entries(STATUS_FILTER).map(([value, s]) => ({ value, label: s.label })),
+            },
             { name: "mode", label: "All modes", options: PAYMENT_MODES.map((m) => ({ value: m, label: m })) },
             {
               name: "fup",
@@ -100,14 +117,14 @@ export default async function PoliciesPage({
         ) : data?.length ? (
           <>
             <div className="border-t">
-              <PoliciesTable rows={data as PolicyRow[]} />
+              <PoliciesTable rows={data} />
             </div>
             <Pagination page={page} pageSize={PAGE_SIZE} total={count ?? 0} makeHref={(p) => buildHref("/policies", { ...sp, page: p })} />
           </>
         ) : (
           <EmptyState
             icon={ScrollText}
-            title={q || sp.mode || sp.fup ? "No policies match these filters" : "No policies yet"}
+            title={q || sp.mode || sp.fup || sp.status ? "No policies match these filters" : "No policies yet"}
             description="Import the Excel Master Report to populate the Policy Master."
             className="border-t"
           />

@@ -15,7 +15,7 @@ export async function GET(req: Request) {
     svc.from("customers").select("full_name, date_of_birth, mobile_number, email, address").eq("id", session.customerId).single(),
     svc
       .from("policies")
-      .select("policy_number, policyholder_name, plan_term_premium_term, plan_number, premium_paying_term, sum_assured, premium_amount, payment_mode, date_of_commencement, first_unpaid_premium, maturity_date, policy_status")
+      .select("policy_number, policyholder_name, plan_term_premium_term, plan_number, premium_paying_term, sum_assured, premium_amount, payment_mode, date_of_commencement, first_unpaid_premium, maturity_date, policy_status, maturity_amount, nominee_name, nominee_relation")
       .eq("customer_id", session.customerId)
       .order("date_of_commencement", { ascending: true }),
   ]);

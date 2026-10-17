@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAdminAction } from "@/lib/auth/admin";
-import { applyPolicyFilters, describePolicyFilters, pickPolicyFilters } from "@/lib/services/policy-filters";
+import { applyPolicyFilters, describePolicyFilters, matchesStatus, pickPolicyFilters } from "@/lib/services/policy-filters";
 import { policiesPdf, type ExportPolicyRow } from "@/lib/services/pdf-export";
 import { writeAudit } from "@/lib/services/audit";
 import { formatDate, formatMonth } from "@/lib/utils/format";
@@ -34,6 +34,11 @@ export async function GET(req: NextRequest) {
     if (!data || data.length < 1000) break;
   }
 
+  if (filters.status) {
+    const kept = rows.filter((r) => matchesStatus(r, filters.status));
+    rows.length = 0;
+    rows.push(...kept);
+  }
   const filterText = describePolicyFilters(filters);
   const stamp = new Date().toISOString().slice(0, 10);
   await writeAudit(ctx, "policies.exported", null, null, { format, rows: rows.length, filters: filterText });

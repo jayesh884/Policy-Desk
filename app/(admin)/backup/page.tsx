@@ -20,6 +20,7 @@ const LABEL: Record<string, string> = {
   policy_update_history: "Update history",
   fup_update_requests: "Customer updates",
   premium_reminders: "Reminders sent",
+  survival_benefits: "Survival benefits",
   audit_logs: "Audit logs (15 days)",
 };
 

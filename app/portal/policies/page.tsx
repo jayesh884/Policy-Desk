@@ -35,7 +35,7 @@ export default async function PortalPoliciesPage() {
     svc
       .from("policies")
       .select(
-        "id, policy_number, policyholder_name, plan_term_premium_term, plan_number, policy_term, premium_paying_term, sum_assured, premium_amount, payment_mode, first_unpaid_premium, date_of_commencement, due_list_month, due_list_installments, due_list_total_premium, due_list_flag, maturity_date, policy_status",
+        "id, policy_number, policyholder_name, plan_term_premium_term, plan_number, policy_term, premium_paying_term, sum_assured, premium_amount, payment_mode, first_unpaid_premium, date_of_commencement, due_list_month, due_list_installments, due_list_total_premium, due_list_flag, maturity_date, policy_status, maturity_amount, nominee_name, nominee_relation, nominee_age",
       )
       .eq("customer_id", session.customerId)
       .order("date_of_commencement", { ascending: true }),
@@ -48,6 +48,10 @@ export default async function PortalPoliciesPage() {
   ]);
 
   const ids = (policies ?? []).map((p) => p.id);
+  const { data: sbAll } = ids.length
+    ? await svc.from("survival_benefits").select("policy_id, due_date, amount").in("policy_id", ids).order("due_date")
+    : { data: [] };
+  const todayStr = new Date().toISOString().slice(0, 10);
   const { data: history } = ids.length
     ? await svc
         .from("policy_update_history")
@@ -93,6 +97,14 @@ export default async function PortalPoliciesPage() {
       maturity_date: p.maturity_date,
       no_premium_due: p.policy_status === "No premium due",
       plan_name: planName(p),
+      maturity_amount: p.maturity_amount !== null && Number(p.maturity_amount) > 0 ? Number(p.maturity_amount) : null,
+      nominee: p.nominee_name ? [p.nominee_name, p.nominee_relation, p.nominee_age ? `${p.nominee_age}` : null].filter(Boolean).join(" · ") : null,
+      sb: (() => {
+        const list = (sbAll ?? []).filter((s) => s.policy_id === p.id);
+        if (!list.length) return null;
+        const next = list.find((s) => s.due_date >= todayStr) ?? null;
+        return { count: list.length, total: list.reduce((a, s) => a + Number(s.amount), 0), next: next ? { date: next.due_date as string, amount: Number(next.amount) } : null };
+      })(),
       lic_status: policyStatus(p),
       pending: pending ? { created_at: pending.created_at as string, to_fup: pending.to_fup as string } : null,
       lastRejected:

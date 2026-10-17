@@ -39,6 +39,7 @@ const STATUS_RGB: Record<PolicyStatusCode, RGB> = {
   GRACE: [180, 83, 9],
   LAPSED: [190, 18, 60],
   PAID_UP: [194, 65, 12],
+  CLOSED: [71, 85, 105],
   FULLY_PAID: [15, 118, 110],
   MATURED: [109, 40, 217],
   UNKNOWN: SLATE,
@@ -243,7 +244,13 @@ export function customerPdf(c: ShareCustomer, policies: SharePolicy[]): Uint8Arr
         ["Plan / Term / PPT", planText(p), "Premium", rs(p.premium_amount)],
         ["Date of commencement", d(p.date_of_commencement), "Sum assured", rs(p.sum_assured)],
         ["F.U.P.", fupText(p), "Next due date", due ? d(due) : "-"],
-        ["Maturity date", d(p.maturity_date), "", ""],
+        [
+          "Maturity date",
+          d(p.maturity_date),
+          "Maturity (approx.)",
+          p.maturity_amount !== null && p.maturity_amount !== undefined && Number(p.maturity_amount) > 0 ? rs(p.maturity_amount) : "-",
+        ],
+        ...(p.nominee_name ? [["Nominee", `${p.nominee_name}${p.nominee_relation ? ` (${p.nominee_relation})` : ""}`, "", ""]] : []),
       ],
       columnStyles: {
         0: { textColor: SLATE, cellWidth: 46 },

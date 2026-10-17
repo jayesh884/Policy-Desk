@@ -29,6 +29,7 @@ export const BACKUP_TABLES: { table: string; orderBy: string }[] = [
   { table: "policy_update_history", orderBy: "id" },
   { table: "fup_update_requests", orderBy: "id" },
   { table: "premium_reminders", orderBy: "id" },
+  { table: "survival_benefits", orderBy: "id" },
   { table: "audit_logs", orderBy: "id" },
 ];
 

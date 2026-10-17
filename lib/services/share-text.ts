@@ -17,6 +17,9 @@ export interface SharePolicy {
   policy_status: string | null;
   plan_number?: string | null;
   premium_paying_term?: number | null;
+  maturity_amount?: number | null;
+  nominee_name?: string | null;
+  nominee_relation?: string | null;
 }
 
 export interface ShareCustomer {
@@ -122,6 +125,19 @@ export function birthdayText(name: string, turning: number): string {
     "",
     `Wishing you a very happy ${ordinal(turning)} birthday and a year full of good health, happiness and prosperity.`,
     "Thank you for trusting me with your family's protection. 🙏",
+    ...SIGNATURE,
+  ].join("\n");
+}
+
+/** Survival benefit / maturity information message for WhatsApp. */
+export function benefitText(b: { kind: "sb" | "maturity"; name: string; policy_number: string; date: string; amount: number | null }): string {
+  const what = b.kind === "sb" ? "survival benefit" : "maturity amount";
+  const amt = b.amount !== null && b.amount > 0 ? ` of approx. *${formatINR(b.amount, true)}*` : "";
+  return [
+    `Namaste ${b.name} ji 🙏`,
+    "",
+    `Good news! The ${what}${amt} on your LIC policy *${b.policy_number}* is due on *${formatDate(b.date)}*.`,
+    "Please keep your bank account (NEFT) and KYC details updated with LIC so the payment reaches you on time. I will help you with any documents needed.",
     ...SIGNATURE,
   ].join("\n");
 }

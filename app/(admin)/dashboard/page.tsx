@@ -6,6 +6,8 @@ import {
   FileText,
   FileSpreadsheet,
   FolderClock,
+  Gift,
+  PartyPopper,
   History,
   Home,
   IndianRupee,
@@ -25,6 +27,11 @@ import { displayFieldValue } from "@/lib/utils/display";
 import { FupBadge } from "@/components/policies/fup-badge";
 import { BirthdaysCard, type Birthday } from "@/components/dashboard/birthdays-card";
 import { RevertFupButton } from "@/components/policies/revert-fup-button";
+import { STATUS_COLUMNS } from "@/lib/services/policy-filters";
+import { policyStatus, statusText, STATUS_TONE, type PolicyStatus, type PolicyStatusCode, type StatusPolicy } from "@/lib/utils/policy-status";
+import { cn } from "@/lib/utils/cn";
+import { loadBenefits } from "@/lib/services/benefits";
+import { todayIst } from "@/lib/utils/policy-status";
 
 export const metadata = { title: "Dashboard" };
 
@@ -79,6 +86,24 @@ export default async function DashboardPage() {
     supabase.rpc("upcoming_birthdays", { p_days: 30 }),
   ]);
   const selfUpdates = requestsRes.data ?? [];
+
+  // LIC-rule status of every policy (computed, not stored).
+  const statusCounts: Record<string, number> = {};
+  for (let from = 0; ; from += 1000) {
+    const { data: page } = await supabase.from("policies").select(STATUS_COLUMNS).range(from, from + 999);
+    for (const p of (page ?? []) as unknown as StatusPolicy[]) {
+      const code = policyStatus(p).code;
+      statusCounts[code] = (statusCounts[code] ?? 0) + 1;
+    }
+    if (!page || page.length < 1000) break;
+  }
+  const attention = (statusCounts.GRACE ?? 0) + (statusCounts.LAPSED ?? 0) + (statusCounts.PAID_UP ?? 0);
+
+  const today = todayIst();
+  const yearAhead = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`;
+  const benefits = await loadBenefits(supabase, { from: today, to: yearAhead, kinds: ["sb", "maturity"] });
+  const upcomingSb = benefits.filter((b) => b.kind === "sb");
+  const upcomingMat = benefits.filter((b) => b.kind === "maturity");
 
   const s = (statsRes.data ?? null) as Stats | null;
   const firstName = fullName.split(" ")[0];
@@ -180,11 +205,11 @@ export default async function DashboardPage() {
           tone="warning"
         />
         <StatCard
-          label="Overdue F.U.P."
-          value={s?.overdue_policies ?? "—"}
-          hint="F.U.P. before this month"
+          label="Needs follow-up"
+          value={attention}
+          hint={`${statusCounts.GRACE ?? 0} grace · ${statusCounts.LAPSED ?? 0} lapsed · ${statusCounts.PAID_UP ?? 0} paid-up`}
           icon={AlertTriangle}
-          href="/dues?range=overdue"
+          href="/policies?status=attention"
           tone="danger"
         />
         <StatCard
@@ -218,6 +243,27 @@ export default async function DashboardPage() {
         />
       </div>
 
+      <Card className="mt-4">
+        <CardHeader className="pb-3">
+          <CardTitle>Policy status (LIC rules)</CardTitle>
+          <CardDescription>Grace: Monthly 15 days, others 30 · revival within 5 years of F.U.P. · Closed after 5 years unpaid</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+            {(["INFORCE", "GRACE", "LAPSED", "PAID_UP", "CLOSED", "FULLY_PAID", "MATURED", "UNKNOWN"] as PolicyStatusCode[]).map((code) => (
+              <Link
+                key={code}
+                href={`/policies?status=${code}`}
+                className={cn("rounded-xl px-3 py-2.5 ring-1 transition-transform hover:-translate-y-0.5", STATUS_TONE[code])}
+              >
+                <span className="tabular block text-xl font-bold leading-tight">{statusCounts[code] ?? 0}</span>
+                <span className="block text-xs font-medium">{statusText({ code } as PolicyStatus).label}</span>
+              </Link>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
       <div className="mt-6 grid gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader>
@@ -250,6 +296,57 @@ export default async function DashboardPage() {
       </div>
 
       <div className="mt-6 grid gap-4 xl:grid-cols-2">
+        {(
+          [
+            ["sb", "Upcoming survival benefits", upcomingSb, Gift, "bg-indigo-50 text-indigo-700"],
+            ["maturity", "Upcoming maturities", upcomingMat, PartyPopper, "bg-violet-50 text-violet-700"],
+          ] as const
+        ).map(([kind, title, list, Icon, tone]) => (
+          <Card key={kind}>
+            <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Icon className="h-[18px] w-[18px] text-indigo-500" /> {title}
+                </CardTitle>
+                <CardDescription>
+                  {list.length} in the next 12 months · {formatINRCompact(list.reduce((a, b) => a + (b.amount ?? 0), 0))}
+                </CardDescription>
+              </div>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href={`/benefits?type=${kind}`}>View all</Link>
+              </Button>
+            </CardHeader>
+            <CardContent className="px-0 pb-2 md:px-0">
+              {list.length ? (
+                <ul className="divide-y">
+                  {list.slice(0, 6).map((b) => (
+                    <li key={`${b.policy_id}-${b.installment_no ?? "m"}`}>
+                      <Link href={`/policies/${b.policy_id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/50 md:px-5">
+                        <span className={cn("tabular flex h-10 w-12 shrink-0 flex-col items-center justify-center rounded-lg text-center leading-none", tone)}>
+                          <span className="text-sm font-bold">{b.date.slice(8, 10)}</span>
+                          <span className="text-[9px] font-semibold uppercase">
+                            {new Intl.DateTimeFormat("en-IN", { month: "short", timeZone: "UTC" }).format(new Date(`${b.date}T00:00:00Z`))} {b.date.slice(2, 4)}
+                          </span>
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium">{b.customer_name ?? b.policyholder_name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {b.policy_number}
+                            {b.installment_no ? ` · SB #${b.installment_no}` : ""}
+                            {b.mobile ? ` · ${b.mobile}` : ""}
+                          </p>
+                        </div>
+                        <span className="tabular shrink-0 text-sm font-semibold">{b.amount ? formatINR(b.amount, true) : "—"}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptyState icon={Icon} title="Nothing in the next 12 months" />
+              )}
+            </CardContent>
+          </Card>
+        ))}
         <BirthdaysCard birthdays={(birthdaysRes.data ?? []) as Birthday[]} />
         <Card>
           <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
