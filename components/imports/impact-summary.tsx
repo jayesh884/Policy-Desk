@@ -6,7 +6,7 @@ import type { ImportImpact } from "@/lib/services/import-impact";
 export function ImpactSummary({ impact, importType }: { impact: ImportImpact; importType: string }) {
   const items = [
     { label: "New policies to add", value: impact.newPolicies, icon: FilePlus2, tone: "text-sky-700 bg-sky-50 ring-sky-100" },
-    { label: "F.U.P. updates", value: impact.fupUpdates, icon: CalendarCheck2, tone: "text-emerald-700 bg-emerald-50 ring-emerald-100", hide: importType === "COMMISSION_BILL" },
+    { label: importType === "COMMISSION_BILL" ? "F.U.P. moved (premium paid)" : "F.U.P. updates", value: impact.fupUpdates, icon: CalendarCheck2, tone: "text-emerald-700 bg-emerald-50 ring-emerald-100" },
     { label: "Other field updates", value: impact.otherUpdates, icon: PencilLine, tone: "text-violet-700 bg-violet-50 ring-violet-100", hide: importType === "COMMISSION_BILL" },
     { label: "Commission rows to record", value: impact.commissionRows, icon: ReceiptIndianRupee, tone: "text-teal-700 bg-teal-50 ring-teal-100", hide: importType !== "COMMISSION_BILL" },
     { label: "No change", value: impact.unchanged, icon: MinusCircle, tone: "text-slate-600 bg-slate-50 ring-slate-100", hide: importType === "COMMISSION_BILL" },
@@ -38,7 +38,7 @@ export function ImpactSummary({ impact, importType }: { impact: ImportImpact; im
 export function impactSentence(i: ImportImpact, importType: string): string {
   const parts: string[] = [];
   if (i.newPolicies) parts.push(`${i.newPolicies} new ${i.newPolicies === 1 ? "policy" : "policies"} will be added`);
-  if (importType !== "COMMISSION_BILL" && i.fupUpdates) parts.push(`${i.fupUpdates} F.U.P. ${i.fupUpdates === 1 ? "update" : "updates"}`);
+  if (i.fupUpdates) parts.push(`${i.fupUpdates} F.U.P. ${i.fupUpdates === 1 ? "update" : "updates"}`);
   if (importType !== "COMMISSION_BILL" && i.otherUpdates) parts.push(`${i.otherUpdates} other ${i.otherUpdates === 1 ? "update" : "updates"}`);
   if (i.commissionRows) parts.push(`${i.commissionRows} commission rows recorded`);
   if (i.skipped) parts.push(`${i.skipped} skipped`);

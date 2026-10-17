@@ -47,7 +47,8 @@ export default async function DuesPage({
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   if (range.from !== undefined) query = query.gte("first_unpaid_premium", addMonths(month, range.from));
   if (range.to !== undefined) query = query.lte("first_unpaid_premium", addMonths(month, range.to));
-  if (sp.mode && (PAYMENT_MODES as string[]).includes(sp.mode)) query = query.eq("payment_mode", sp.mode);
+  const modes = (sp.mode ?? "").split(",").filter((m) => (PAYMENT_MODES as string[]).includes(m));
+  if (modes.length) query = query.in("payment_mode", modes);
   if (q) query = /^\d+$/.test(q) ? query.ilike("policy_number", `%${q}%`) : query.ilike("policyholder_name", `%${q}%`);
 
   const { data, count, error } = await query;
@@ -64,12 +65,13 @@ export default async function DuesPage({
           filters={[
             {
               name: "range",
+              wide: true,
               label: RANGES["3m"].label,
               options: Object.entries(RANGES)
                 .filter(([k]) => k !== "3m")
                 .map(([value, r]) => ({ value, label: r.label })),
             },
-            { name: "mode", label: "All modes", options: PAYMENT_MODES.map((m) => ({ value: m, label: m })) },
+            { name: "mode", label: "All modes", multi: true, options: PAYMENT_MODES.map((m) => ({ value: m, label: m })) },
           ]}
         />
         {error ? (

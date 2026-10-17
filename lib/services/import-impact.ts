@@ -31,6 +31,7 @@ export function computeImpact(rows: ImpactRow[]): ImportImpact {
     else if (r.action === "RECORD") {
       i.commissionRows++;
       if (r.create_policy) i.newPolicies++;
+      if (Object.keys(r.proposed_changes ?? {}).includes("policy.first_unpaid_premium")) i.fupUpdates++;
     } else if (r.action === "UPDATE") {
       const keys = Object.keys(r.proposed_changes ?? {});
       if (keys.includes("policy.first_unpaid_premium")) i.fupUpdates++;

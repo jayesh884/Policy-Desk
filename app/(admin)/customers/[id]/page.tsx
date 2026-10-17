@@ -9,6 +9,7 @@ import { FupBadge } from "@/components/policies/fup-badge";
 import { MergeCustomerDialog } from "@/components/customers/merge-dialog";
 import { formatDate, formatINR } from "@/lib/utils/format";
 import { ShareActions } from "@/components/share-actions";
+import { CopyButton } from "@/components/copy-button";
 import { customerShareText, whatsappLink, type SharePolicy } from "@/lib/services/share-text";
 
 export const metadata = { title: "Customer" };
@@ -103,7 +104,10 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                         <ScrollText className="h-[18px] w-[18px]" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="tabular font-medium">{p.policy_number}</p>
+                        <p className="flex items-center gap-0.5">
+                          <span className="tabular font-medium">{p.policy_number}</span>
+                          <CopyButton value={p.policy_number} label="Copy policy number" className="h-6 w-6" />
+                        </p>
                         <p className="truncate text-xs text-muted-foreground">
                           Plan {p.plan_term_premium_term ?? "—"} · SA {formatINR(p.sum_assured, true)} · {p.payment_mode ?? "—"}{" "}
                           {formatINR(p.premium_amount)} · Agency {p.agency_code}

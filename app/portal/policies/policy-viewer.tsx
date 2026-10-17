@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CalendarCheck2, CalendarClock, CheckCircle2, Clock3, History, Loader2, ScrollText, XCircle } from "lucide-react";
@@ -13,10 +13,19 @@ import { dueDateFromFup, nextFupMonth } from "@/lib/utils/normalize";
 import { FLAG_LABEL } from "@/lib/constants";
 import { PORTAL_DICT, type Lang } from "@/lib/i18n/portal";
 import { submitFupRequestAction } from "../actions";
+import { CopyButton } from "@/components/copy-button";
+import { PremiumCalendar } from "@/components/policies/premium-calendar";
+import { Celebration } from "@/components/portal/celebration";
+
+/** Paid up: no premium due at all, or the F.U.P. is after the current month. */
+function isPaidUp(p: PortalPolicy, month: string): boolean {
+  if (p.no_premium_due && !p.first_unpaid_premium) return true;
+  return !!p.first_unpaid_premium && p.first_unpaid_premium > month;
+}
 
 export interface TimelineEntry {
   at: string;
-  kind: "dueList" | "agent" | "customer" | "master" | "correction" | "rejected";
+  kind: "dueList" | "commission" | "agent" | "customer" | "master" | "correction" | "rejected";
   from: string | null;
   to: string | null;
   note?: string | null;
@@ -65,6 +74,20 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
     setPaymentDate("");
   }, [active]);
 
+  // Party poppers the first time each paid-up policy is shown on this visit.
+  const celebrated = useRef(new Set<string>());
+  const [fireKey, setFireKey] = useState<string | null>(null);
+  useEffect(() => {
+    const cur = policies[Math.min(active, policies.length - 1)];
+    if (!cur || celebrated.current.has(cur.key) || !isPaidUp(cur, currentMonthIso())) return;
+    // Mark inside the timer so a cancelled run (e.g. React strict-mode re-run) can fire again.
+    const t = window.setTimeout(() => {
+      celebrated.current.add(cur.key);
+      setFireKey(`${cur.key}:${Date.now()}`);
+    }, 350);
+    return () => window.clearTimeout(t);
+  }, [active, policies]);
+
   if (!policies.length) {
     return (
       <Card>
@@ -79,6 +102,7 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
   const thisMonth = !noPremium && p.first_unpaid_premium === month;
   const recentDueList = p.due_list_month && p.due_list_month >= month.slice(0, 4) + "-01-01";
   const mode = p.payment_mode ? t.modes[p.payment_mode] ?? p.payment_mode : "—";
+  const paidUp = isPaidUp(p, month);
 
   const status = noPremium
     ? { label: t.statusNoPremium, cls: "bg-emerald-50 text-emerald-700 ring-emerald-100", icon: CheckCircle2 }
@@ -94,6 +118,7 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
 
   return (
     <div className="space-y-4">
+      <Celebration fireKey={fireKey} />
       {policies.length > 1 && (
         <div className="-mx-4 overflow-x-auto px-4">
           <div className="flex gap-2" role="tablist">
@@ -129,6 +154,28 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
             <status.icon className="h-3.5 w-3.5" /> {status.label}
           </span>
         </div>
+        {paidUp && (
+          <div key={p.key} className="animate-celebrate-pop flex items-center gap-3 border-b border-emerald-100 bg-gradient-to-r from-emerald-50 via-white to-sky-50 px-4 py-3 md:px-5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-xl shadow-sm shadow-emerald-200" aria-hidden>
+              🎉
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-bold text-emerald-800">{t.paidTitle}</span>
+              <span className="block text-xs text-emerald-700/80">
+                {noPremium ? t.noFurtherPremium : t.paidText(formatMonth(p.first_unpaid_premium))}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setFireKey(`${p.key}:${Date.now()}`)}
+              className="ml-auto shrink-0 rounded-full px-2 py-1 text-lg transition-transform hover:scale-125 active:scale-95"
+              aria-label={t.paidTitle}
+              title="🎉"
+            >
+              🎊
+            </button>
+          </div>
+        )}
         <CardContent className="flex items-start gap-4 pt-4 md:pt-5">
           <div
             className={cn(
@@ -233,9 +280,26 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
                   </form>
                 )}
               </div>
-            )}          </div>
+            )}
+          </div>
         </CardContent>
       </Card>
+
+      {!noPremium && (
+        <Card>
+          <CardContent className="pt-4 md:pt-5">
+            <PremiumCalendar
+              key={p.key}
+              lang={lang}
+              fup={p.first_unpaid_premium}
+              mode={p.payment_mode}
+              doc={p.date_of_commencement}
+              ppt={p.premium_paying_term}
+              noPremiumDue={p.no_premium_due}
+            />
+          </CardContent>
+        </Card>
+      )}
 
       {recentDueList && p.due_list_installments ? (
         <Card>
@@ -264,13 +328,14 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
               {p.timeline.map((e, i) => {
                 const label = {
                   dueList: t.srcDueList,
+                  commission: t.srcCommission,
                   agent: t.srcAgent,
                   customer: t.srcCustomer,
                   master: t.srcMaster,
                   correction: t.srcCorrection,
                   rejected: t.srcRejected,
                 }[e.kind];
-                const dot = e.kind === "rejected" ? "bg-rose-500" : e.kind === "dueList" ? "bg-sky-500" : e.kind === "customer" ? "bg-emerald-500" : "bg-indigo-500";
+                const dot = e.kind === "rejected" ? "bg-rose-500" : e.kind === "dueList" ? "bg-sky-500" : e.kind === "customer" || e.kind === "commission" ? "bg-emerald-500" : "bg-indigo-500";
                 return (
                   <li key={i} className="relative">
                     <span className={cn("absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-white", dot)} />
@@ -296,7 +361,10 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
         <CardContent className="pt-3">
           <dl className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3">
             <Field label={t.policyNumber}>
-              <span className="tabular">{p.policy_number}</span>
+              <span className="inline-flex items-center gap-0.5">
+                <span className="tabular">{p.policy_number}</span>
+                <CopyButton value={p.policy_number} label={t.copy} copiedLabel={t.copied} />
+              </span>
             </Field>
             <Field label={t.policyholder}>{p.policyholder_name}</Field>
             <Field label={t.planTerm}>

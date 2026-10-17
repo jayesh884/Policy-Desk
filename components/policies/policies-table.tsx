@@ -8,6 +8,7 @@ import { DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/primitives";
 import { FupBadge } from "./fup-badge";
 import { formatDate, formatINR } from "@/lib/utils/format";
+import { CopyButton } from "@/components/copy-button";
 
 export interface PolicyRow {
   id: string;
@@ -29,9 +30,12 @@ const columns: ColumnDef<PolicyRow, unknown>[] = [
     accessorKey: "policy_number",
     cell: ({ row }) => (
       <div>
-        <Link href={`/policies/${row.original.id}`} className="tabular font-medium hover:underline" onClick={(e) => e.stopPropagation()}>
-          {row.original.policy_number}
-        </Link>
+        <span className="flex items-center gap-0.5">
+          <Link href={`/policies/${row.original.id}`} className="tabular font-medium hover:underline" onClick={(e) => e.stopPropagation()}>
+            {row.original.policy_number}
+          </Link>
+          <CopyButton value={row.original.policy_number} label="Copy policy number" className="h-6 w-6" />
+        </span>
         <p className="text-xs text-muted-foreground">{row.original.agency_code}</p>
       </div>
     ),
@@ -66,8 +70,10 @@ export function PoliciesTable({ rows }: { rows: PolicyRow[] }) {
         <Link href={`/policies/${p.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-muted">
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium">{p.policyholder_name}</p>
-            <p className="tabular text-xs text-muted-foreground">
-              {p.policy_number} · {p.payment_mode ?? "—"} {formatINR(p.premium_amount)}
+            <p className="tabular flex items-center text-xs text-muted-foreground">
+              {p.policy_number}
+              <CopyButton value={p.policy_number} label="Copy policy number" className="h-6 w-6" />
+              · {p.payment_mode ?? "—"} {formatINR(p.premium_amount)}
             </p>
             {!p.customer_id && (
               <Badge variant="warning" className="mt-1">

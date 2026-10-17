@@ -23,6 +23,7 @@ import { addMonths, currentMonthIso, formatDateTime, formatINR, formatINRCompact
 import { BATCH_STATUS, IMPORT_TYPE_LABEL } from "@/lib/constants";
 import { displayFieldValue } from "@/lib/utils/display";
 import { FupBadge } from "@/components/policies/fup-badge";
+import { BirthdaysCard, type Birthday } from "@/components/dashboard/birthdays-card";
 
 export const metadata = { title: "Dashboard" };
 
@@ -46,7 +47,7 @@ export default async function DashboardPage() {
   const { supabase, fullName } = await requireAdmin();
   const month = currentMonthIso();
 
-  const [statsRes, duesRes, importsRes, historyRes, customersRes, requestsRes] = await Promise.all([
+  const [statsRes, duesRes, importsRes, historyRes, customersRes, requestsRes, birthdaysRes] = await Promise.all([
     supabase.rpc("dashboard_stats"),
     supabase
       .from("policies")
@@ -68,6 +69,7 @@ export default async function DashboardPage() {
       .limit(6),
     supabase.from("customers").select("id, full_name, updated_at").order("updated_at", { ascending: false }).limit(5),
     supabase.from("fup_update_requests").select("id", { count: "exact", head: true }).eq("status", "PENDING"),
+    supabase.rpc("upcoming_birthdays", { p_days: 30 }),
   ]);
   const pendingReports = requestsRes.count ?? 0;
 
@@ -207,6 +209,7 @@ export default async function DashboardPage() {
       </div>
 
       <div className="mt-6 grid gap-4 xl:grid-cols-2">
+        <BirthdaysCard birthdays={(birthdaysRes.data ?? []) as Birthday[]} />
         <Card>
           <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
             <div>

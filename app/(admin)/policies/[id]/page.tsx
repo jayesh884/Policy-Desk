@@ -15,6 +15,8 @@ import { ShareActions } from "@/components/share-actions";
 import { UpdateFupButton } from "@/components/policies/update-fup-button";
 import { FupRequestActions } from "@/components/policies/fup-request-actions";
 import { policyShareText, whatsappLink } from "@/lib/services/share-text";
+import { CopyButton } from "@/components/copy-button";
+import { PremiumCalendar } from "@/components/policies/premium-calendar";
 
 export const metadata = { title: "Policy" };
 
@@ -61,7 +63,12 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
   return (
     <>
       <PageHeader
-        title={`Policy ${p.policy_number}`}
+        title={
+          <span className="inline-flex items-center gap-1">
+            Policy <span className="tabular">{p.policy_number}</span>
+            <CopyButton value={p.policy_number} label="Copy policy number" className="h-8 w-8" />
+          </span>
+        }
         back={{ href: "/policies", label: "Policy Master" }}
         description={`${p.policyholder_name} · Agency ${p.agency_code}`}
         actions={
@@ -109,6 +116,12 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
           </CardHeader>
           <CardContent>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-3">
+              <Field label="Policy number">
+                <span className="inline-flex items-center gap-1">
+                  <span className="tabular">{p.policy_number}</span>
+                  <CopyButton value={p.policy_number} label="Copy policy number" />
+                </span>
+              </Field>
               <Field label="Policyholder">{p.policyholder_name}</Field>
               <Field label="Customer">
                 {customer ? (
@@ -177,6 +190,14 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
                 )}
               </Field>
             </dl>
+            <PremiumCalendar
+              className="mt-5 border-t pt-4"
+              fup={p.first_unpaid_premium}
+              mode={p.payment_mode}
+              doc={p.date_of_commencement}
+              ppt={p.premium_paying_term}
+              noPremiumDue={p.policy_status === "No premium due"}
+            />
           </CardContent>
         </Card>
       </div>
@@ -272,7 +293,7 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
             <CardTitle className="flex items-center gap-2">
               <ReceiptIndianRupee className="h-4 w-4" /> Commission entries
             </CardTitle>
-            <CardDescription>DueDt and Adj.Date as reported; they do not change F.U.P.</CardDescription>
+            <CardDescription>Commission for a DueDt means that premium is paid; F.U.P. moves to the next installment.</CardDescription>
           </CardHeader>
           <CardContent className="px-0 md:px-0">
             {commissions?.length ? (

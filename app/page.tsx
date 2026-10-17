@@ -29,7 +29,7 @@ import { SiteNav } from "@/components/site/site-nav";
 import { CallbackForm } from "@/components/site/callback-form";
 import { Logo } from "@/components/site/logo";
 import { InsurerGrid, InsurerMarquee } from "@/components/site/insurer-logos";
-import { HeroBackdrop, Parallax, Reveal } from "@/components/site/motion";
+import { CountUp, HeroBackdrop, Parallax, Reveal } from "@/components/site/motion";
 
 export const metadata: Metadata = {
   title: { absolute: `${AGENT.name} — ${AGENT.designation} | LIC, Health & Vehicle Insurance, ${AGENT.city}` },
@@ -41,10 +41,10 @@ const fmt = (n: number) => `${n.toLocaleString("en-IN")}+`;
 const WA = `https://wa.me/91${AGENT.phones[0]}?text=${encodeURIComponent("Hello Jayesh ji, I would like to know more about insurance plans.")}`;
 
 const STATS = [
-  { value: `${AGENT.yearsExperience}+`, label: "Years of experience", icon: Clock },
-  { value: fmt(AGENT.stats.lifeCustomers), label: "Life insurance customers", icon: Umbrella },
-  { value: fmt(AGENT.stats.mediclaimCustomers), label: "Mediclaim customers", icon: HeartPulse },
-  { value: fmt(AGENT.stats.generalCustomers), label: "General insurance customers", icon: Car },
+  { value: AGENT.yearsExperience, label: "Years of experience", icon: Clock },
+  { value: AGENT.stats.lifeCustomers, label: "Life insurance customers", icon: Umbrella },
+  { value: AGENT.stats.mediclaimCustomers, label: "Mediclaim customers", icon: HeartPulse },
+  { value: AGENT.stats.generalCustomers, label: "General insurance customers", icon: Car },
 ];
 
 const SERVICES = [
@@ -185,23 +185,24 @@ export default function PortfolioPage() {
             </div>
             </Parallax>
 
-            <div className="animate-float absolute -left-3 top-8 flex items-center gap-3 rounded-2xl border border-white bg-white/95 px-3.5 py-3 shadow-[0_18px_40px_-18px_rgb(30_27_75/0.45)] backdrop-blur sm:-left-12">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+            {/* Badges sit beside the head (top-left) and over the jacket (lower right) so the face stays clear. */}
+            <div className="animate-float absolute -left-4 top-5 flex items-center gap-2.5 rounded-2xl border border-white bg-white/95 px-3 py-2.5 shadow-[0_18px_40px_-18px_rgb(30_27_75/0.45)] backdrop-blur sm:-left-12 sm:top-8 sm:gap-3 sm:px-3.5 sm:py-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 sm:h-10 sm:w-10">
                 <Clock className="h-5 w-5" />
               </span>
               <span className="leading-tight">
-                <span className="block text-lg font-extrabold text-slate-900">{AGENT.yearsExperience}+ years</span>
+                <span className="block text-base font-extrabold text-slate-900 sm:text-lg">{AGENT.yearsExperience}+ years</span>
                 <span className="block text-xs text-slate-500">Experience</span>
               </span>
             </div>
 
-            <div style={{ animationDelay: "1.2s" }} className="animate-float absolute -right-3 top-[42%] flex items-center gap-3 rounded-2xl border border-white bg-white/95 px-3.5 py-3 shadow-[0_18px_40px_-18px_rgb(30_27_75/0.45)] backdrop-blur sm:-right-12">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+            <div style={{ animationDelay: "1.2s" }} className="animate-float absolute -right-4 bottom-[24%] flex items-center gap-2.5 rounded-2xl border border-white bg-white/95 px-3 py-2.5 shadow-[0_18px_40px_-18px_rgb(30_27_75/0.45)] backdrop-blur sm:-right-12 sm:bottom-[26%] sm:gap-3 sm:px-3.5 sm:py-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-600 sm:h-10 sm:w-10">
                 <Users className="h-5 w-5" />
               </span>
               <span className="leading-tight">
-                <span className="block text-lg font-extrabold text-slate-900">{fmt(AGENT.stats.lifeCustomers)}</span>
-                <span className="block text-xs text-slate-500">Life insurance customers</span>
+                <span className="block text-base font-extrabold text-slate-900 sm:text-lg">{fmt(AGENT.stats.lifeCustomers)}</span>
+                <span className="block text-[11px] text-slate-500 sm:text-xs">Life insurance customers</span>
               </span>
             </div>
 
@@ -224,7 +225,7 @@ export default function PortfolioPage() {
             {STATS.map((s) => (
               <div key={s.label} className="text-center">
                 <p className="bg-gradient-to-br from-indigo-700 to-sky-500 bg-clip-text text-3xl font-extrabold tracking-tight text-transparent sm:text-4xl">
-                  {s.value}
+                  <CountUp to={s.value} suffix="+" />
                 </p>
                 <p className="mt-1 text-sm text-slate-600">{s.label}</p>
               </div>

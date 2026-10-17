@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Send } from "lucide-react";
+import { Select } from "@/components/ui/select";
 
 const NEEDS = ["Life insurance (LIC)", "Health / Mediclaim", "Vehicle insurance", "Existing policy help", "Other"];
 
@@ -47,14 +48,18 @@ export function CallbackForm({ phone }: { phone: string }) {
           pattern="[0-9+ ]{10,14}"
         />
       </label>
-      <label className="sm:col-span-2">
-        <span className="mb-1.5 block text-sm font-medium text-slate-700">I&apos;m interested in</span>
-        <select value={need} onChange={(e) => setNeed(e.target.value)} className={field}>
-          {NEEDS.map((n) => (
-            <option key={n}>{n}</option>
-          ))}
-        </select>
-      </label>
+      <div className="sm:col-span-2">
+        <span id="need-label" className="mb-1.5 block text-sm font-medium text-slate-700">
+          I&apos;m interested in
+        </span>
+        <Select
+          value={need}
+          onValueChange={setNeed}
+          options={NEEDS.map((n) => ({ value: n, label: n }))}
+          ariaLabel="I am interested in"
+          className="h-12 rounded-xl px-4 text-[15px] font-normal text-slate-900 md:h-12"
+        />
+      </div>
       <label className="sm:col-span-2">
         <span className="mb-1.5 block text-sm font-medium text-slate-700">Message (optional)</span>
         <textarea

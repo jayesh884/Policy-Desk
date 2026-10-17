@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageCircle,
   ScrollText,
   Settings,
   Users,
@@ -112,6 +113,7 @@ const BOTTOM_NAV = [
   { href: "/dashboard", label: "Home", icon: LayoutDashboard, match: ["/dashboard", "/dues"] },
   { href: "/customers", label: "Customers", icon: Users, match: ["/customers"] },
   { href: "/policies", label: "Policies", icon: ScrollText, match: ["/policies"] },
+  { href: "/reminders", label: "Reminders", icon: MessageCircle, match: ["/reminders"] },
   { href: "/imports", label: "Imports", icon: FileUp, match: ["/imports"] },
   { href: "/more", label: "More", icon: Menu, match: ["/more", "/fup-requests", "/fup-history", "/audit-logs", "/portal-access", "/settings"] },
 ];
@@ -289,7 +291,7 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
         style={{ bottom: "calc(0.5rem + env(safe-area-inset-bottom))" }}
         aria-label="Primary"
       >
-        <ul className="grid h-16 grid-cols-5">
+        <ul className="grid h-16 grid-cols-6 px-0.5">
           {BOTTOM_NAV.map((item) => {
             const active = item.match.some((m) => pathname === m || pathname.startsWith(`${m}/`));
             return (
@@ -298,11 +300,11 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex h-full flex-col items-center justify-center gap-1 text-[10.5px] font-semibold transition-colors",
+                    "flex h-full flex-col items-center justify-center gap-1 text-[10px] font-semibold transition-colors min-[400px]:text-[10.5px]",
                     active ? "text-indigo-600" : "text-slate-500 active:text-slate-800",
                   )}
                 >
-                  <span className={cn("flex h-7 w-11 items-center justify-center rounded-full transition-colors", active && "bg-indigo-50")}>
+                  <span className={cn("flex h-7 w-10 items-center justify-center rounded-full transition-colors", active && "bg-indigo-50")}>
                     <item.icon className="h-[19px] w-[19px]" />
                   </span>
                   <span className="max-w-full truncate px-0.5">{item.label}</span>

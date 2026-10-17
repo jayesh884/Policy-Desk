@@ -11,7 +11,7 @@ export function PageHeader({
   actions,
   back,
 }: {
-  title: string;
+  title: React.ReactNode;
   description?: React.ReactNode;
   actions?: React.ReactNode;
   back?: { href: string; label: string };

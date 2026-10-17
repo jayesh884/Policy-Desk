@@ -7,7 +7,7 @@ import { createCustomerSession, destroyCustomerSession, getCustomerSession } fro
 import { createServiceClient } from "@/lib/supabase/service";
 import { clientIpHash, rateLimit } from "@/lib/services/rate-limit";
 import { writeCustomerAudit } from "@/lib/services/audit";
-import { nextFupMonth, normalizePolicyNumber } from "@/lib/utils/normalize";
+import { nextFupMonth, normalizeMobile, normalizePolicyNumber } from "@/lib/utils/normalize";
 import type { PortalErrorKey, PortalRequestErrorKey } from "@/lib/i18n/portal";
 import { revalidatePath } from "next/cache";
 
@@ -62,6 +62,62 @@ export async function portalLogoutAction() {
   await destroyCustomerSession();
   if (session) await writeCustomerAudit(session.customerId, "portal.logout", {});
   redirect("/portal");
+}
+
+export type ContactErrorKey = "errMobile" | "errEmail" | "errNothing" | "errTooMany" | "errGeneric";
+
+/**
+ * Customer updates their own mobile number / email. Written straight to the agent's
+ * customer record (so reminders go to the new number), with field history and an audit entry.
+ * A value can be added or changed but not removed from the portal.
+ */
+export async function updateContactAction(input: {
+  mobile: string;
+  email: string;
+}): Promise<{ ok: true; mobile: string | null; email: string | null } | { ok: false; error: ContactErrorKey }> {
+  const session = await getCustomerSession();
+  if (!session) return { ok: false, error: "errGeneric" };
+
+  const mobileRaw = String(input.mobile ?? "").trim();
+  const emailRaw = String(input.email ?? "").trim().toLowerCase();
+  const mobile = mobileRaw ? normalizeMobile(mobileRaw) : null;
+  if (mobileRaw && !mobile) return { ok: false, error: "errMobile" };
+  if (emailRaw && (emailRaw.length > 254 || !z.string().email().safeParse(emailRaw).success)) return { ok: false, error: "errEmail" };
+  const email = emailRaw || null;
+
+  const svc = createServiceClient();
+  const { data: before } = await svc.from("customers").select("mobile_number, email").eq("id", session.customerId).maybeSingle();
+  if (!before) return { ok: false, error: "errGeneric" };
+
+  const changes: Record<string, { old: string | null; new: string }> = {};
+  if (mobile && mobile !== before.mobile_number) changes.mobile_number = { old: before.mobile_number, new: mobile };
+  if (email && email !== before.email) changes.email = { old: before.email, new: email };
+  if (!Object.keys(changes).length) return { ok: false, error: "errNothing" };
+  if (!(await rateLimit(`portal-contact:customer:${session.customerId}`, 10, 86400))) return { ok: false, error: "errTooMany" };
+
+  const { error } = await svc
+    .from("customers")
+    .update(Object.fromEntries(Object.entries(changes).map(([k, c]) => [k, c.new])))
+    .eq("id", session.customerId);
+  if (error) return { ok: false, error: "errGeneric" };
+
+  const { data: pols } = await svc.from("policies").select("id").eq("customer_id", session.customerId);
+  const rows = (pols ?? []).flatMap((p) =>
+    Object.entries(changes).map(([k, c]) => ({
+      policy_id: p.id,
+      customer_id: session.customerId,
+      field_name: `customer.${k}`,
+      previous_value: c.old,
+      new_value: c.new,
+      updated_by: null,
+      update_reason: "Updated by the customer in the policy portal",
+    })),
+  );
+  if (rows.length) await svc.from("policy_update_history").insert(rows);
+  await writeCustomerAudit(session.customerId, "portal.contact_updated", { changes });
+
+  revalidatePath("/portal/policies");
+  return { ok: true, mobile: changes.mobile_number?.new ?? before.mobile_number, email: changes.email?.new ?? before.email };
 }
 
 const requestSchema = z.object({

@@ -95,7 +95,7 @@ export function ReviewActions({
               <span className="block font-medium text-slate-800">{impactText}</span>
               <span className="mt-2 block">
                 {importType === "COMMISSION_BILL"
-                  ? "Existing policies are never changed by a commission bill."
+                  ? "Each paid DueDt moves that policy's F.U.P. to the next installment (forward only), with history."
                   : "Every change is saved with full history."}{" "}
                 It runs as one transaction: if anything fails, nothing is changed.
               </span>

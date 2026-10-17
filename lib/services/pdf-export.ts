@@ -5,6 +5,7 @@ import { AGENT, formatPhone } from "@/lib/agent-profile";
 import { currentMonthIso, formatDate, formatMonth } from "@/lib/utils/format";
 import { dueDateFromFup } from "@/lib/utils/normalize";
 import type { ShareCustomer, SharePolicy } from "./share-text";
+import { PDF_ILLUSTRATION } from "@/lib/assets/pdf-illustration";
 
 /*
  * Branded PDF documents. Built-in PDF fonts have no ₹ glyph, so amounts use "Rs.".
@@ -126,19 +127,31 @@ export function customerPdf(c: ShareCustomer, policies: SharePolicy[]): Uint8Arr
   const w = doc.internal.pageSize.getWidth();
   let y = letterhead(doc) + 11;
 
-  // Title block
+  // Title block with the portal illustration on the right
+  const imgW = 46;
+  const imgH = (imgW * PDF_ILLUSTRATION.height) / PDF_ILLUSTRATION.width;
+  const titleTop = y;
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(...LINE);
+  doc.roundedRect(w - 14 - imgW - 2, titleTop - 6, imgW + 2, imgH + 2, 3, 3, "FD");
+  doc.addImage(PDF_ILLUSTRATION.dataUrl, "JPEG", w - 14 - imgW - 1, titleTop - 5, imgW, imgH);
+
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.setTextColor(...INDIGO);
   doc.text("POLICY STATEMENT", 14, y);
-  doc.setTextColor(...SLATE);
-  doc.text(`Generated ${generatedAt()}`, w - 14, y, { align: "right" });
   y += 7;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(19);
   doc.setTextColor(...INK);
-  doc.text(c.full_name, 14, y);
-  y += 7;
+  const nameLines = doc.splitTextToSize(c.full_name, w - 28 - imgW - 8).slice(0, 2);
+  doc.text(nameLines, 14, y);
+  y += (nameLines.length - 1) * 7.5 + 6;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+  doc.setTextColor(...SLATE);
+  doc.text(`Generated ${generatedAt()}`, 14, y);
+  y = Math.max(y + 5, titleTop - 6 + imgH + 2 + 5);
 
   // Customer panel
   const panelH = 24;

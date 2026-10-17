@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input, Label, NativeSelect } from "@/components/ui/primitives";
+import { Input, Label } from "@/components/ui/primitives";
+import { Select } from "@/components/ui/select";
 import { policySchema, type PolicyInput } from "@/lib/validations/policy";
 import { PAYMENT_MODES } from "@/lib/utils/normalize";
 import { createPolicyAction, updatePolicyAction } from "@/app/(admin)/policies/actions";
@@ -28,6 +29,7 @@ export function PolicyForm({
   const [picked, setPicked] = useState<PickedCustomer | null>(customer ?? null);
   const {
     register,
+    control,
     handleSubmit,
     getValues,
     formState: { errors, isSubmitting },
@@ -114,14 +116,20 @@ export function PolicyForm({
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="payment_mode">Mode</Label>
-        <NativeSelect id="payment_mode" {...register("payment_mode")}>
-          <option value="">—</option>
-          {PAYMENT_MODES.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </NativeSelect>
+        <Controller
+          control={control}
+          name="payment_mode"
+          render={({ field }) => (
+            <Select
+              id="payment_mode"
+              value={(field.value as string) ?? ""}
+              onValueChange={field.onChange}
+              options={PAYMENT_MODES.map((m) => ({ value: m, label: m }))}
+              emptyLabel="— Not set"
+              placeholder="— Not set"
+            />
+          )}
+        />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="premium_amount">Premium (₹)</Label>

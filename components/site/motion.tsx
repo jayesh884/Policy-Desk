@@ -36,9 +36,9 @@ export function Reveal({ children, className, delay = 0 }: { children: React.Rea
   return (
     <div
       ref={ref}
-      style={{ transitionDelay: state === "shown" ? `${delay}ms` : undefined }}
+      style={{ transitionDelay: state === "shown" ? `${delay}ms` : undefined, transitionTimingFunction: "cubic-bezier(0.16,1,0.3,1)" }}
       className={cn(
-        "transition-[opacity,transform] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]",
+        "transition-[opacity,transform] duration-700",
         state === "hidden" && "translate-y-8 opacity-0",
         state === "shown" && "translate-y-0 opacity-100",
         className,
@@ -46,6 +46,48 @@ export function Reveal({ children, className, delay = 0 }: { children: React.Rea
     >
       {children}
     </div>
+  );
+}
+
+/**
+ * Counts from 0 up to `to` when scrolled into view (ease-out).
+ * Renders the final number on the server so the real value shows without JS.
+ */
+export function CountUp({ to, suffix = "", duration = 1800 }: { to: number; suffix?: string; duration?: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [value, setValue] = useState(to);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    setValue(0);
+    let raf = 0;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        io.disconnect();
+        const start = performance.now();
+        const tick = (now: number) => {
+          const p = Math.min((now - start) / duration, 1);
+          setValue(Math.round(to * (1 - Math.pow(1 - p, 3))));
+          if (p < 1) raf = requestAnimationFrame(tick);
+        };
+        raf = requestAnimationFrame(tick);
+      },
+      { threshold: 0.4 },
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, [to, duration]);
+
+  return (
+    <span ref={ref} className="tabular-nums">
+      {value.toLocaleString("en-IN")}
+      {suffix}
+    </span>
   );
 }
 

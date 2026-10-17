@@ -9,9 +9,12 @@
  * Field-ownership rules (see README "Data source priority"):
  *   Excel Master    -> baseline policy + customer fields. Never moves F.U.P. backwards.
  *   Premium Due     -> F.U.P. and due-list bookkeeping only. Older F.U.P. = conflict.
- *   Commission Bill -> recorded as commission entries; never changes a policy.
+ *   Commission Bill -> recorded as commission entries. Commission for a DueDt means that
+ *                      installment is paid, so F.U.P. moves (forward only) to the next installment.
  */
-import { compareMonths, monthToDisplay, namesLookAlike } from "../utils/normalize.ts";
+import { compareMonths, monthToDisplay, namesLookAlike, nextFupMonth } from "../utils/normalize.ts";
+
+const formatDay = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 import type { CommissionValue, DueListValue, ExcelMasterValue, ParsedFile, ParsedRow } from "../importers/types.ts";
 
 export type Classification =
@@ -533,6 +536,15 @@ export function reconcileCommission(file: ParsedFile<CommissionValue>, snapshot:
   );
   records.push(...duplicates);
   const creating = new Set<string>(); // unmatched policies already marked for creation in this bill
+  // Latest DueDt per policy among rows that are not already stored.
+  const latestDue = new Map<string, string>();
+  for (const row of primary) {
+    const v = row.value!;
+    if (conflicted.has(row.rowNumber)) continue;
+    if (snapshot.commissionKeys.has(`${v.agency_code}|${v.policy_number}|${v.due_date}|${file.reportingPeriod}|${file.batchLabel}`)) continue;
+    const k = policyKey(v.agency_code, v.policy_number);
+    if (!latestDue.has(k) || v.due_date > latestDue.get(k)!) latestDue.set(k, v.due_date);
+  }
 
   for (const row of primary) {
     const v = row.value!;
@@ -556,12 +568,31 @@ export function reconcileCommission(file: ParsedFile<CommissionValue>, snapshot:
       if (!namesLookAlike(existing.policyholder_name, v.policyholder_name)) {
         rec.notes.push(`Name differs: stored "${existing.policyholder_name}", bill "${v.policyholder_name}".`);
       }
-      // Commission is evidence of payment, not a validated F.U.P. — never applied automatically.
-      const dueMonth = `${v.due_date.slice(0, 7)}-01`;
-      if (existing.first_unpaid_premium && compareMonths(dueMonth, existing.first_unpaid_premium) >= 0) {
-        rec.notes.push(
-          `Premium due ${monthToDisplay(dueMonth)} was adjusted on ${v.adjustment_date.split("-").reverse().join("/")}. Stored F.U.P. ${monthToDisplay(existing.first_unpaid_premium)} is not changed; the next Premium Due List will confirm it.`,
-        );
+      // Commission paid for a DueDt means that installment is paid: F.U.P. moves to the next installment.
+      // Only the latest DueDt of the policy in this bill carries the change (arrear rows are earlier months).
+      const latest = latestDue.get(policyKey(v.agency_code, v.policy_number));
+      if (latest === v.due_date) {
+        const paidMonth = `${v.due_date.slice(0, 7)}-01`;
+        const next = nextFupMonth(paidMonth, existing.payment_mode);
+        if (!existing.payment_mode) {
+          rec.notes.push(`Premium due ${formatDay(v.due_date)} is paid, but the policy has no payment mode — set the mode to update F.U.P.`);
+        } else if (!next) {
+          rec.notes.push(`${existing.payment_mode} policy — F.U.P. is not changed.`);
+        } else if (!existing.first_unpaid_premium || compareMonths(next, existing.first_unpaid_premium) > 0) {
+          rec.classification = "FUP_CHANGED";
+          rec.proposed_changes = {
+            "policy.first_unpaid_premium": { old: existing.first_unpaid_premium, new: next },
+            "policy.first_unpaid_premium_source": {
+              old: existing.first_unpaid_premium_source,
+              new: `Commission bill: due ${formatDay(v.due_date)} paid`,
+            },
+          };
+          rec.notes.push(
+            `Premium due ${formatDay(v.due_date)} is paid (commission received). F.U.P. ${monthToDisplay(existing.first_unpaid_premium)} → ${monthToDisplay(next)} (${existing.payment_mode}).`,
+          );
+        } else {
+          rec.notes.push(`Premium due ${formatDay(v.due_date)} is paid. Stored F.U.P. ${monthToDisplay(existing.first_unpaid_premium)} is already up to date.`);
+        }
       }
     } else if (crossAgencyNote(snapshot, v.agency_code, v.policy_number)) {
       rec.classification = "UNMATCHED";

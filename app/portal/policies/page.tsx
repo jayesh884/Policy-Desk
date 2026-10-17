@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { redirect } from "next/navigation";
 import { FileDown } from "lucide-react";
 import { getCustomerSession } from "@/lib/auth/customer-session";
@@ -5,12 +6,14 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { getPortalLang } from "@/lib/i18n/server";
 import { formatDate } from "@/lib/utils/format";
 import { PolicyViewer, type PortalPolicy, type TimelineEntry } from "./policy-viewer";
+import { ContactCard } from "@/components/portal/contact-card";
 import { dueDateFromFup } from "@/lib/utils/normalize";
 
 export const metadata = { title: "My policies" };
 
 function sourceOf(reason: string): TimelineEntry["kind"] {
   if (reason.startsWith("Premium Due List import")) return "dueList";
+  if (reason.startsWith("Commission Bill import")) return "commission";
   if (reason.startsWith("Customer-reported payment confirmed")) return "customer";
   if (reason.startsWith("Excel Master import")) return "master";
   if (reason.startsWith("Manual correction")) return "correction";
@@ -25,7 +28,7 @@ export default async function PortalPoliciesPage() {
   // Service-role reads, strictly scoped to the verified customer's id.
   const svc = createServiceClient();
   const [{ data: customer }, { data: policies }, { data: requests }] = await Promise.all([
-    svc.from("customers").select("full_name, date_of_birth, mobile_number").eq("id", session.customerId).single(),
+    svc.from("customers").select("full_name, date_of_birth, mobile_number, email").eq("id", session.customerId).single(),
     svc
       .from("policies")
       .select(
@@ -93,27 +96,42 @@ export default async function PortalPoliciesPage() {
   });
 
   return (
-    <>
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm text-slate-500">{t.welcome}</p>
-          <h1 className="truncate text-xl font-bold tracking-tight text-slate-900 md:text-2xl">{customer?.full_name}</h1>
-          <p className="mt-0.5 text-xs text-slate-500">
-            {t.dob}: {formatDate(customer?.date_of_birth)}
-            {customer?.mobile_number ? ` · ${t.mobile}: ${customer.mobile_number}` : ""}
-          </p>
+    <div className="mx-auto max-w-3xl">
+      <section className="relative mb-5 overflow-hidden rounded-3xl border border-white bg-gradient-to-br from-white via-indigo-50/70 to-sky-50 p-5 shadow-[0_20px_50px_-24px_rgb(79_70_229/0.35)] sm:p-6">
+        <div aria-hidden className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-sky-200/40 blur-3xl" />
+        <div className="relative flex items-center gap-4">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium text-indigo-600">{t.welcome} 👋</p>
+            <h1 className="mt-0.5 break-words text-xl font-bold tracking-tight text-slate-900 md:text-2xl">{customer?.full_name}</h1>
+            <p className="mt-1 text-sm text-slate-500">{t.welcomeNote}</p>
+            <p className="mt-3 flex flex-wrap gap-1.5 text-xs">
+              <span className="rounded-full bg-white/90 px-2.5 py-1 font-medium text-slate-600 ring-1 ring-slate-200/80">
+                {t.dob}: <span className="tabular text-slate-900">{formatDate(customer?.date_of_birth)}</span>
+              </span>
+            </p>
+            {data.length > 0 && (
+              <a
+                href="/portal/statement"
+                download
+                className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-600"
+              >
+                <FileDown className="h-4 w-4" /> {t.downloadPdf}
+              </a>
+            )}
+          </div>
+          <Image
+            src="/illustrations/policy-status.webp"
+            alt=""
+            width={1400}
+            height={933}
+            priority
+            sizes="(min-width: 640px) 240px, 128px"
+            className="h-auto w-28 shrink-0 rounded-2xl bg-white p-1.5 shadow-sm ring-1 ring-slate-100 min-[400px]:w-32 sm:w-56"
+          />
         </div>
-        {data.length > 0 && (
-          <a
-            href="/portal/statement"
-            download
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-600"
-          >
-            <FileDown className="h-4 w-4" /> {t.downloadPdf}
-          </a>
-        )}
-      </div>
+      </section>
+      <ContactCard lang={lang} mobile={customer?.mobile_number ?? null} email={customer?.email ?? null} />
       <PolicyViewer policies={data} lang={lang} />
-    </>
+    </div>
   );
 }

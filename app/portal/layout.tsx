@@ -16,7 +16,7 @@ export default async function PortalLayout({ children }: { children: React.React
   return (
     <div lang={lang} className="bg-soft-mesh flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-lg">
-        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-2 px-4">
+        <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-2 px-4">
           <Link href="/portal" className="flex min-w-0 items-center gap-2.5">
             <LogoMark className="h-8 w-8" />
             <span className="hidden truncate text-[15px] font-bold tracking-tight text-slate-900 min-[420px]:inline">{t.portalTitle}</span>
@@ -36,7 +36,7 @@ export default async function PortalLayout({ children }: { children: React.React
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:py-10">{children}</main>
+      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:py-10">{children}</main>
       <footer className="border-t border-slate-200/80 px-4 py-4 text-center text-xs text-slate-400">{t.footer}</footer>
     </div>
   );
