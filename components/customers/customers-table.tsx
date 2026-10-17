@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ChevronRight, ShieldCheck } from "lucide-react";
+import { ChevronRight, Crown, ShieldCheck, Users } from "lucide-react";
 import { DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/primitives";
 import { formatDate } from "@/lib/utils/format";
@@ -17,6 +17,25 @@ export interface CustomerRow {
   is_active: boolean;
   portal_enabled: boolean;
   policy_count: number;
+  family_head_name: string | null;
+  family_member_count: number;
+}
+
+/** "Head · 3 members" or "Family of X". */
+function FamilyTag({ r }: { r: CustomerRow }) {
+  if (r.family_member_count > 0)
+    return (
+      <Badge variant="warning" className="gap-1">
+        <Crown className="h-3 w-3" /> Head · {r.family_member_count + 1}
+      </Badge>
+    );
+  if (r.family_head_name)
+    return (
+      <Badge variant="neutral" className="max-w-[170px] truncate" title={`Family of ${r.family_head_name}`}>
+        <Users className="h-3 w-3 shrink-0" /> {r.family_head_name}
+      </Badge>
+    );
+  return null;
 }
 
 const columns: ColumnDef<CustomerRow, unknown>[] = [
@@ -30,6 +49,7 @@ const columns: ColumnDef<CustomerRow, unknown>[] = [
         </Link>
         {!row.original.is_active && <Badge variant="neutral">Inactive</Badge>}
         {row.original.portal_enabled && <ShieldCheck className="h-4 w-4 text-emerald-600" aria-label="Portal enabled" />}
+        <FamilyTag r={row.original} />
       </div>
     ),
   },
@@ -58,6 +78,7 @@ export function CustomersTable({ rows }: { rows: CustomerRow[] }) {
             <p className="flex items-center gap-1.5 truncate font-medium">
               {r.full_name}
               {r.portal_enabled && <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />}
+              <FamilyTag r={r} />
             </p>
             <p className="text-xs text-muted-foreground">
               {r.mobile_number ?? "No mobile"} · DOB {formatDate(r.date_of_birth)}

@@ -14,7 +14,7 @@ const PAGE_SIZE = 25;
 export default async function CustomersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string; status?: string; portal?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; status?: string; portal?: string; family?: string }>;
 }) {
   const sp = await searchParams;
   const { supabase } = await requireAdmin();
@@ -23,13 +23,19 @@ export default async function CustomersPage({
 
   let query = supabase
     .from("customers")
-    .select("id, full_name, mobile_number, date_of_birth, email, is_active, portal_enabled, policies(count)", { count: "exact" })
+    .select("id, full_name, mobile_number, date_of_birth, email, is_active, portal_enabled, family_head_id, policies(count)", { count: "exact" })
     .order("full_name", { ascending: true })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
 
   if (sp.status === "inactive") query = query.eq("is_active", false);
   else if (sp.status !== "all") query = query.eq("is_active", true);
   if (sp.portal === "enabled") query = query.eq("portal_enabled", true);
+  if (sp.family === "heads" || sp.family === "any") {
+    const { data: links } = await supabase.from("customers").select("id, family_head_id").not("family_head_id", "is", null).eq("is_active", true);
+    const heads = [...new Set((links ?? []).map((l) => l.family_head_id as string))];
+    const ids = sp.family === "heads" ? heads : [...heads, ...(links ?? []).map((l) => l.id as string)];
+    query = ids.length ? query.in("id", ids) : query.in("id", ["00000000-0000-0000-0000-000000000000"]);
+  }
 
   if (q) {
     if (/^\d{5,}$/.test(q)) {
@@ -45,9 +51,21 @@ export default async function CustomersPage({
   }
 
   const { data, count, error } = await query;
+  // Family info for this page: head names and member counts.
+  const pageIds = (data ?? []).map((c) => c.id as string);
+  const headIds = [...new Set((data ?? []).map((c) => c.family_head_id as string | null).filter((v): v is string => !!v))];
+  const [{ data: heads }, { data: memberLinks }] = await Promise.all([
+    headIds.length ? supabase.from("customers").select("id, full_name").in("id", headIds) : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
+    pageIds.length
+      ? supabase.from("customers").select("family_head_id").in("family_head_id", pageIds).eq("is_active", true)
+      : Promise.resolve({ data: [] as { family_head_id: string }[] }),
+  ]);
+  const headName = new Map((heads ?? []).map((h) => [h.id as string, h.full_name as string]));
   const rows: CustomerRow[] = (data ?? []).map((c) => ({
     ...c,
     policy_count: (c.policies as unknown as { count: number }[])?.[0]?.count ?? 0,
+    family_head_name: c.family_head_id ? headName.get(c.family_head_id as string) ?? null : null,
+    family_member_count: (memberLinks ?? []).filter((m) => m.family_head_id === c.id).length,
   }));
 
   return (
@@ -69,6 +87,14 @@ export default async function CustomersPage({
           filters={[
             { name: "status", label: "Active", options: [{ value: "inactive", label: "Inactive" }, { value: "all", label: "All" }] },
             { name: "portal", label: "Portal: any", options: [{ value: "enabled", label: "Portal enabled" }] },
+            {
+              name: "family",
+              label: "Family: any",
+              options: [
+                { value: "heads", label: "Family heads" },
+                { value: "any", label: "In a family" },
+              ],
+            },
           ]}
         />
         {error ? (

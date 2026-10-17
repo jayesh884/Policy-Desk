@@ -7,6 +7,7 @@ import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/components/ui
 import { EmptyState, Field, PageHeader } from "@/components/ui/misc";
 import { FupBadge } from "@/components/policies/fup-badge";
 import { MergeCustomerDialog } from "@/components/customers/merge-dialog";
+import { FamilyCard, type FamilyMember, type FamilyPolicy } from "@/components/customers/family-card";
 import { formatDate, formatINR } from "@/lib/utils/format";
 import { ShareActions } from "@/components/share-actions";
 import { CopyButton } from "@/components/copy-button";
@@ -33,6 +34,33 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   ]);
   if (!c) notFound();
 
+  // Family: the head and everyone pointing at it.
+  const rootId = (c.family_head_id as string | null) ?? c.id;
+  const { data: fam } = await supabase
+    .from("customers")
+    .select("id, full_name, date_of_birth, mobile_number, family_head_id")
+    .or(`id.eq.${rootId},family_head_id.eq.${rootId}`)
+    .eq("is_active", true)
+    .order("full_name");
+  const famIds = (fam ?? []).map((m) => m.id as string);
+  const { data: famPolicies } = famIds.length > 1
+    ? await supabase
+        .from("policies")
+        .select("id, policy_number, policyholder_name, customer_id, premium_amount, sum_assured, first_unpaid_premium, payment_mode, date_of_commencement, premium_paying_term, maturity_date, policy_status, plan_number, plan_term_premium_term")
+        .in("customer_id", famIds)
+        .order("policyholder_name")
+    : { data: [] };
+  const familyMembers: FamilyMember[] = (fam ?? [])
+    .map((m) => ({
+      id: m.id as string,
+      full_name: m.full_name as string,
+      date_of_birth: m.date_of_birth as string | null,
+      mobile_number: m.mobile_number as string | null,
+      is_head: m.id === rootId,
+      policy_count: (famPolicies ?? []).filter((p) => p.customer_id === m.id).length,
+    }))
+    .sort((a, b) => Number(b.is_head) - Number(a.is_head));
+
   const totalSA = (policies ?? []).reduce((a, p) => a + Number(p.sum_assured ?? 0), 0);
   const shareText = customerShareText(c, (policies ?? []) as SharePolicy[]);
 
@@ -58,7 +86,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
         actions={
           <>
             <ShareActions text={shareText} whatsappHref={whatsappLink(shareText, c.mobile_number)} pdfHref={`/customers/${c.id}/export`} />
-            <MergeCustomerDialog sourceId={c.id} sourceName={c.full_name} />
+            <MergeCustomerDialog sourceId={c.id} sourceName={c.full_name} sourceDob={c.date_of_birth} />
             <Button asChild>
               <Link href={`/customers/${c.id}/edit`}>
                 <Pencil /> Edit
@@ -130,6 +158,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
           </CardContent>
         </Card>
       </div>
+      <FamilyCard customerId={c.id} rootId={rootId} members={familyMembers} policies={(famPolicies ?? []) as unknown as FamilyPolicy[]} />
     </>
   );
 }

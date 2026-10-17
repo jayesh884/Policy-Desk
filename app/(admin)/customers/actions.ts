@@ -90,7 +90,14 @@ export async function mergeCustomerAction(sourceId: string, targetId: string): P
 
     const { error } = await ctx.supabase.from("policies").update({ customer_id: targetId }).eq("customer_id", sourceId);
     if (error) return { ok: false, error: error.message };
-    await ctx.supabase.from("customers").update({ is_active: false, portal_enabled: false }).eq("id", sourceId);
+    // Family links follow the merge: members of the source join the target; the target inherits the source's family.
+    const { data: srcRow } = await ctx.supabase.from("customers").select("family_head_id").eq("id", sourceId).maybeSingle();
+    await ctx.supabase.from("customers").update({ family_head_id: targetId }).eq("family_head_id", sourceId).neq("id", targetId);
+    const { data: tgtRow } = await ctx.supabase.from("customers").select("family_head_id").eq("id", targetId).maybeSingle();
+    if (!tgtRow?.family_head_id && srcRow?.family_head_id && srcRow.family_head_id !== targetId) {
+      await ctx.supabase.from("customers").update({ family_head_id: srcRow.family_head_id }).eq("id", targetId);
+    }
+    await ctx.supabase.from("customers").update({ is_active: false, portal_enabled: false, family_head_id: null }).eq("id", sourceId);
     if (pols?.length) {
       await ctx.supabase.from("policy_update_history").insert(
         pols.map((p) => ({
@@ -106,6 +113,116 @@ export async function mergeCustomerAction(sourceId: string, targetId: string): P
     }
     await writeAudit(ctx, "customer.merged", "customer", targetId, { from: sourceId, policies: pols?.length ?? 0 });
     revalidatePath("/customers");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/* ───────────────────────────── Families ─────────────────────────────
+ * Each person keeps their own profile; members point at the family head (customers.family_head_id).
+ */
+
+export interface FamilyPolicyHit {
+  id: string;
+  policy_number: string;
+  policyholder_name: string;
+  customer_id: string | null;
+  customer_name: string | null;
+  date_of_birth: string | null;
+  family_head_id: string | null;
+}
+
+/** Policies by number or name, for picking several at once into a family. */
+export async function searchPoliciesForFamilyAction(q: string): Promise<FamilyPolicyHit[]> {
+  const ctx = await requireAdminAction();
+  const term = q.replace(/[^A-Za-z0-9 ]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+  if (term.length < 2) return [];
+  const cols = "id, policy_number, policyholder_name, customer_id, customers(full_name, date_of_birth, family_head_id)";
+  const { data } = /^\d+$/.test(term)
+    ? await ctx.supabase.from("policies").select(cols).ilike("policy_number", `%${term}%`).limit(25)
+    : await ctx.supabase.from("policies").select(cols).ilike("policyholder_name", `%${term}%`).order("policyholder_name").limit(25);
+  return (data ?? []).map((p) => {
+    const c = p.customers as unknown as { full_name: string; date_of_birth: string | null; family_head_id: string | null } | null;
+    return {
+      id: p.id,
+      policy_number: p.policy_number,
+      policyholder_name: p.policyholder_name,
+      customer_id: p.customer_id,
+      customer_name: c?.full_name ?? null,
+      date_of_birth: c?.date_of_birth ?? null,
+      family_head_id: c?.family_head_id ?? null,
+    };
+  });
+}
+
+function refreshFamily(ids: string[]) {
+  revalidatePath("/customers");
+  for (const id of ids) revalidatePath(`/customers/${id}`);
+}
+
+/**
+ * Adds the owners of the selected policies to this customer's family. If this customer is
+ * itself a member, the policies join the same family (under its head). A selected owner who
+ * heads another family brings that family along.
+ */
+export async function addPoliciesToFamilyAction(customerId: string, policyIds: string[]): Promise<ActionResult<{ added: number; skipped: string[] }>> {
+  if (!policyIds.length || policyIds.length > 100) return { ok: false, error: "Select 1–100 policies" };
+  try {
+    const ctx = await requireAdminAction();
+    const { data: me } = await ctx.supabase.from("customers").select("id, family_head_id").eq("id", customerId).maybeSingle();
+    if (!me) return { ok: false, error: "Customer not found" };
+    const root = (me.family_head_id as string | null) ?? me.id;
+
+    const { data: pols } = await ctx.supabase.from("policies").select("id, policy_number, customer_id").in("id", policyIds);
+    const skipped = (pols ?? []).filter((p) => !p.customer_id).map((p) => p.policy_number as string);
+    const members = [...new Set((pols ?? []).map((p) => p.customer_id as string | null).filter((id): id is string => !!id && id !== root))];
+    if (!members.length) return { ok: false, error: skipped.length ? `Policies ${skipped.join(", ")} are not linked to a customer yet.` : "These policies already belong to this family." };
+
+    // Members' own families move under this head.
+    await ctx.supabase.from("customers").update({ family_head_id: root }).in("family_head_id", members);
+    await ctx.supabase.from("customers").update({ family_head_id: root }).in("id", members);
+    await writeAudit(ctx, "family.members_added", "customer", root, { members, policies: policyIds.length });
+    refreshFamily([root, customerId, ...members]);
+    return { ok: true, data: { added: members.length, skipped } };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** Makes this customer the head of the family they belong to. */
+export async function makeFamilyHeadAction(customerId: string): Promise<ActionResult> {
+  try {
+    const ctx = await requireAdminAction();
+    const { data: me } = await ctx.supabase.from("customers").select("id, family_head_id").eq("id", customerId).maybeSingle();
+    if (!me) return { ok: false, error: "Customer not found" };
+    const oldHead = me.family_head_id as string | null;
+    if (!oldHead) return { ok: true }; // already the head
+    await ctx.supabase.from("customers").update({ family_head_id: null }).eq("id", customerId);
+    await ctx.supabase.from("customers").update({ family_head_id: customerId }).eq("family_head_id", oldHead).neq("id", customerId);
+    await ctx.supabase.from("customers").update({ family_head_id: customerId }).eq("id", oldHead);
+    await writeAudit(ctx, "family.head_changed", "customer", customerId, { previous_head: oldHead });
+    refreshFamily([customerId, oldHead]);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** Takes a member out of the family (their profile and policies are unchanged). */
+export async function removeFromFamilyAction(customerId: string): Promise<ActionResult> {
+  try {
+    const ctx = await requireAdminAction();
+    const { data: me } = await ctx.supabase.from("customers").select("id, family_head_id").eq("id", customerId).maybeSingle();
+    if (!me) return { ok: false, error: "Customer not found" };
+    if (!me.family_head_id) {
+      const { count } = await ctx.supabase.from("customers").select("id", { count: "exact", head: true }).eq("family_head_id", customerId);
+      if (count) return { ok: false, error: "This is the family head. Mark another member as head first." };
+      return { ok: true };
+    }
+    await ctx.supabase.from("customers").update({ family_head_id: null }).eq("id", customerId);
+    await writeAudit(ctx, "family.member_removed", "customer", customerId, { head: me.family_head_id });
+    refreshFamily([customerId, me.family_head_id as string]);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
