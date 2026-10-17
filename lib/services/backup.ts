@@ -94,7 +94,18 @@ export async function buildBackupSql(kind: "full" | "data"): Promise<BackupResul
     }
     counts[table] = rows.length;
     data.push(`\n-- ${table}: ${rows.length} rows`);
-    data.push(...insertRows(`public.${table}`, rows));
+    if (table === "customers") {
+      // family_head_id points inside the same table: insert everyone first, then link families.
+      data.push(...insertRows("public.customers", rows.map((r) => ({ ...r, family_head_id: null }))));
+      const links = rows.filter((r) => r.family_head_id).map((r) => ({ id: r.id, family_head_id: r.family_head_id }));
+      if (links.length) {
+        data.push(
+          `update public.customers c set family_head_id = x.family_head_id\n  from jsonb_to_recordset(${dollarQuote(JSON.stringify(links))}::jsonb) as x(id uuid, family_head_id uuid)\n  where c.id = x.id;`,
+        );
+      }
+    } else {
+      data.push(...insertRows(`public.${table}`, rows));
+    }
   }
 
   parts.push(
