@@ -16,6 +16,7 @@ import { submitFupRequestAction } from "../actions";
 import { CopyButton } from "@/components/copy-button";
 import { PremiumCalendar } from "@/components/policies/premium-calendar";
 import { Celebration } from "@/components/portal/celebration";
+import { DatePicker } from "@/components/ui/date-picker";
 import { STATUS_TONE, type PolicyStatus } from "@/lib/utils/policy-status";
 
 function statusDetail(s: PolicyStatus, t: (typeof PORTAL_DICT)["en"]): string | null {
@@ -273,15 +274,21 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
                       {nextDate && <p className="mt-1 text-xs text-slate-500">{t.nextAfterPayment(formatDate(nextDate), formatMonth(nextMonth))}</p>}
                     </div>
                     <div className="grid gap-2 sm:grid-cols-2">
-                      <label className="text-xs font-medium text-slate-600">
+                      <div className="text-xs font-medium text-slate-600">
                         {t.paymentDate}
-                        <input
-                          type="date"
+                        <DatePicker
                           value={paymentDate}
-                          onChange={(e) => setPaymentDate(e.target.value)}
-                          className="mt-1 block h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900"
+                          onChange={setPaymentDate}
+                          max={new Date().toISOString().slice(0, 10)}
+                          locale={{ en: "en-IN", hi: "hi-IN", gu: "gu-IN" }[lang]}
+                          todayLabel={t.today}
+                          clearLabel={t.clear}
+                          placeholder={t.datePlaceholder}
+                          ariaLabel={t.paymentDate}
+                          className="mt-1"
+                          inputClassName="h-10 md:h-10"
                         />
-                      </label>
+                      </div>
                       <label className="text-xs font-medium text-slate-600">
                         {t.noteLabel}
                         <input
@@ -342,44 +349,6 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
         </Card>
       ) : null}
 
-      {/* Recent F.U.P. updates — imports, agent updates and confirmed customer reports */}
-      <Card>
-        <div className="flex items-center gap-2 px-4 pb-1 pt-4 md:px-5 md:pt-5">
-          <History className="h-4 w-4 text-indigo-500" />
-          <h2 className="text-base font-semibold text-slate-900">{t.recentUpdates}</h2>
-        </div>
-        <CardContent className="pt-3">
-          {p.timeline.length === 0 ? (
-            <p className="text-sm text-slate-500">{t.noUpdates}</p>
-          ) : (
-            <ol className="relative space-y-4 border-l border-slate-200 pl-5">
-              {p.timeline.map((e, i) => {
-                const label = {
-                  dueList: t.srcDueList,
-                  commission: t.srcCommission,
-                  agent: t.srcAgent,
-                  customer: t.srcCustomer,
-                  master: t.srcMaster,
-                  correction: t.srcCorrection,
-                  rejected: t.srcRejected,
-                }[e.kind];
-                const dot = e.kind === "rejected" ? "bg-rose-500" : e.kind === "dueList" ? "bg-sky-500" : e.kind === "customer" || e.kind === "commission" ? "bg-emerald-500" : "bg-indigo-500";
-                return (
-                  <li key={i} className="relative">
-                    <span className={cn("absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-white", dot)} />
-                    <p className="text-sm font-semibold text-slate-900">{label}</p>
-                    <p className="text-xs text-slate-500">
-                      {formatDate(e.at)} · F.U.P. {formatMonth(e.from)} → {formatMonth(e.to)}
-                      {e.note ? ` · ${e.note}` : ""}
-                    </p>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </CardContent>
-      </Card>
-
       {/* Policy details */}
       <Card>
         <div className="flex items-center justify-between gap-3 px-4 pb-1 pt-4 md:px-5 md:pt-5">
@@ -424,6 +393,44 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
             <Field label={t.fup}>{noPremium ? t.noPremiumDue : formatMonth(p.first_unpaid_premium)}</Field>
           </dl>
           <p className="mt-5 text-xs leading-relaxed text-slate-500">{t.disclaimer}</p>
+        </CardContent>
+      </Card>
+
+      {/* Recent F.U.P. updates — imports, agent updates and confirmed customer reports */}
+      <Card>
+        <div className="flex items-center gap-2 px-4 pb-1 pt-4 md:px-5 md:pt-5">
+          <History className="h-4 w-4 text-indigo-500" />
+          <h2 className="text-base font-semibold text-slate-900">{t.recentUpdates}</h2>
+        </div>
+        <CardContent className="pt-3">
+          {p.timeline.length === 0 ? (
+            <p className="text-sm text-slate-500">{t.noUpdates}</p>
+          ) : (
+            <ol className="relative space-y-4 border-l border-slate-200 pl-5">
+              {p.timeline.map((e, i) => {
+                const label = {
+                  dueList: t.srcDueList,
+                  commission: t.srcCommission,
+                  agent: t.srcAgent,
+                  customer: t.srcCustomer,
+                  master: t.srcMaster,
+                  correction: t.srcCorrection,
+                  rejected: t.srcRejected,
+                }[e.kind];
+                const dot = e.kind === "rejected" ? "bg-rose-500" : e.kind === "dueList" ? "bg-sky-500" : e.kind === "customer" || e.kind === "commission" ? "bg-emerald-500" : "bg-indigo-500";
+                return (
+                  <li key={i} className="relative">
+                    <span className={cn("absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-white", dot)} />
+                    <p className="text-sm font-semibold text-slate-900">{label}</p>
+                    <p className="text-xs text-slate-500">
+                      {formatDate(e.at)} · F.U.P. {formatMonth(e.from)} → {formatMonth(e.to)}
+                      {e.note ? ` · ${e.note}` : ""}
+                    </p>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
         </CardContent>
       </Card>
     </div>

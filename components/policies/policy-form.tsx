@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/primitives";
 import { Select } from "@/components/ui/select";
+import { DatePicker, MonthPicker } from "@/components/ui/date-picker";
 import { policySchema, type PolicyInput } from "@/lib/validations/policy";
 import { PAYMENT_MODES } from "@/lib/utils/normalize";
 import { createPolicyAction, updatePolicyAction } from "@/app/(admin)/policies/actions";
@@ -97,17 +98,29 @@ export function PolicyForm({
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="fup_month">F.U.P. (month)</Label>
-        <Input id="fup_month" type="month" {...register("fup_month")} />
+        <Controller
+          control={control}
+          name="fup_month"
+          render={({ field }) => <MonthPicker id="fup_month" value={(field.value as string) ?? ""} onChange={field.onChange} />}
+        />
         {err("fup_month")}
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="date_of_commencement">Date of commencement</Label>
-        <Input id="date_of_commencement" type="date" {...register("date_of_commencement")} />
+        <Controller
+          control={control}
+          name="date_of_commencement"
+          render={({ field }) => <DatePicker id="date_of_commencement" value={(field.value as string) ?? ""} onChange={field.onChange} />}
+        />
         {err("date_of_commencement")}
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="maturity_date">Maturity date</Label>
-        <Input id="maturity_date" type="date" {...register("maturity_date")} />
+        <Controller
+          control={control}
+          name="maturity_date"
+          render={({ field }) => <DatePicker id="maturity_date" value={(field.value as string) ?? ""} onChange={field.onChange} />}
+        />
         <p className="text-xs text-muted-foreground">Leave empty to use D.O.C. + policy term.</p>
         {err("maturity_date")}
       </div>

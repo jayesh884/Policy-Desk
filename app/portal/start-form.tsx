@@ -5,6 +5,9 @@ import { CalendarDays, Hash, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/primitives";
 import { PORTAL_DICT, type Lang } from "@/lib/i18n/portal";
+import { DatePicker } from "@/components/ui/date-picker";
+
+const LOCALE: Record<Lang, string> = { en: "en-IN", hi: "hi-IN", gu: "gu-IN" };
 import { customerLoginAction, type PortalState } from "./actions";
 
 export function StartForm({ lang }: { lang: Lang }) {
@@ -34,10 +37,19 @@ export function StartForm({ lang }: { lang: Lang }) {
         <Label htmlFor="date_of_birth" className="text-slate-700">
           {t.dob}
         </Label>
-        <div className="relative">
-          <CalendarDays className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <Input id="date_of_birth" name="date_of_birth" type="date" required className="h-11 pl-9 md:h-10" />
-        </div>
+        <DatePicker
+          id="date_of_birth"
+          name="date_of_birth"
+          required
+          startOnYears
+          max={new Date().toISOString().slice(0, 10)}
+          locale={LOCALE[lang]}
+          todayLabel={t.today}
+          clearLabel={t.clear}
+          placeholder={t.datePlaceholder}
+          icon={<CalendarDays className="h-4 w-4" />}
+          inputClassName="h-11 md:h-10"
+        />
       </div>
       {state.error && (
         <p role="alert" className="rounded-lg border border-rose-100 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700">

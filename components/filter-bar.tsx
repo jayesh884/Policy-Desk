@@ -6,6 +6,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronDown, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 import { Input } from "@/components/ui/primitives";
 import { Select } from "@/components/ui/select";
+import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/utils/cn";
 
 export interface FilterOption {
@@ -149,22 +150,22 @@ export function FilterBar({
               <span className="col-span-3 text-xs font-semibold uppercase tracking-wide text-slate-500 sm:text-sm sm:font-medium sm:normal-case sm:tracking-normal sm:text-slate-600">
                 {dateRange.label}
               </span>
-              <Input
-                type="date"
-                aria-label="From date"
+              <DatePicker
+                ariaLabel="From date"
                 value={from}
                 max={to || undefined}
-                onChange={(e) => push({ [dateRange.from]: e.target.value })}
-                className={cn("h-10 min-w-0 sm:h-9 sm:w-[165px]", from && "border-indigo-300 bg-indigo-50/60")}
+                onChange={(v) => push({ [dateRange.from]: v })}
+                className="min-w-0 sm:w-[170px]"
+                inputClassName={cn("h-10 sm:h-9", from && "border-indigo-300 bg-indigo-50/60")}
               />
               <span className="text-center text-xs text-slate-400">to</span>
-              <Input
-                type="date"
-                aria-label="To date"
+              <DatePicker
+                ariaLabel="To date"
                 value={to}
                 min={from || undefined}
-                onChange={(e) => push({ [dateRange.to]: e.target.value })}
-                className={cn("h-10 min-w-0 sm:h-9 sm:w-[165px]", to && "border-indigo-300 bg-indigo-50/60")}
+                onChange={(v) => push({ [dateRange.to]: v })}
+                className="min-w-0 sm:w-[170px]"
+                inputClassName={cn("h-10 sm:h-9", to && "border-indigo-300 bg-indigo-50/60")}
               />
               {(from || to) && (
                 <button

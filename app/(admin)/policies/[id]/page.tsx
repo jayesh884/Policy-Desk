@@ -265,7 +265,7 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="font-semibold text-slate-900">Survival benefits ({sb.length} installments)</p>
                 <p className="text-sm text-muted-foreground">
-                  Total {formatINR(sbTotal, true)} · {sbReceived.length} already due
+                  Total {formatINR(sbTotal, true)} · {sbReceived.length} received ({formatINR(sbReceived.reduce((a, s) => a + Number(s.amount), 0), true)})
                 </p>
               </div>
               {nextSb && (
@@ -277,12 +277,13 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
                 {sb.slice(0, 60).map((s) => (
                   <span
                     key={s.installment_no}
-                    title={`Installment ${s.installment_no}: ${formatINR(s.amount, true)}`}
+                    title={`Installment ${s.installment_no}: ${formatINR(s.amount, true)}${s.due_date < today ? " · received" : ""}`}
                     className={cn(
                       "tabular rounded-md px-2 py-1 text-xs ring-1",
                       s.due_date < today ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : s === nextSb ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200",
                     )}
                   >
+                    {s.due_date < today ? "✓ " : ""}
                     {formatDate(s.due_date)} · {formatINR(s.amount, true)}
                   </span>
                 ))}

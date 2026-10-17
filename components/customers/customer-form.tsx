@@ -1,19 +1,21 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/primitives";
 import { customerSchema, type CustomerInput } from "@/lib/validations/customer";
+import { DatePicker } from "@/components/ui/date-picker";
 import { createCustomerAction, updateCustomerAction } from "@/app/(admin)/customers/actions";
 
 export function CustomerForm({ customerId, defaults }: { customerId?: string; defaults?: Partial<CustomerInput> }) {
   const router = useRouter();
   const {
     register,
+    control,
     handleSubmit,
     getValues,
     formState: { errors, isSubmitting },
@@ -55,7 +57,19 @@ export function CustomerForm({ customerId, defaults }: { customerId?: string; de
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="date_of_birth">Date of birth</Label>
-        <Input id="date_of_birth" type="date" {...register("date_of_birth")} aria-invalid={!!errors.date_of_birth} />
+        <Controller
+          control={control}
+          name="date_of_birth"
+          render={({ field }) => (
+            <DatePicker
+              id="date_of_birth"
+              value={(field.value as string) ?? ""}
+              onChange={field.onChange}
+              startOnYears
+              max={new Date().toISOString().slice(0, 10)}
+            />
+          )}
+        />
         {err("date_of_birth")}
       </div>
       <div className="space-y-1.5">

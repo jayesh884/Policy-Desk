@@ -22,8 +22,8 @@ const PERIODS: Record<string, { label: string; back: number; ahead: number }> = 
   "90": { label: "Next 3 months", back: 0, ahead: 90 },
   "180": { label: "Next 6 months", back: 0, ahead: 180 },
   "1825": { label: "Next 5 years", back: 0, ahead: 1825 },
-  past90: { label: "Due in the last 3 months", back: 90, ahead: -1 },
-  past365: { label: "Due in the last 12 months", back: 365, ahead: -1 },
+  past90: { label: "Received in the last 3 months", back: 90, ahead: -1 },
+  past365: { label: "Received in the last 12 months", back: 365, ahead: -1 },
 };
 
 function shift(iso: string, days: number): string {

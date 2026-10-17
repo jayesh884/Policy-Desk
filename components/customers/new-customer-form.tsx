@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/primitives";
 import { Select } from "@/components/ui/select";
+import { DatePicker, MonthPicker } from "@/components/ui/date-picker";
 import { PAYMENT_MODES } from "@/lib/utils/normalize";
 import { planName } from "@/lib/lic-plans";
 import { createCustomerWithPolicyAction } from "@/app/(admin)/policies/actions";
@@ -78,7 +79,7 @@ export function NewCustomerForm({ agencyCodes }: { agencyCodes: string[] }) {
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="date_of_birth">Date of birth *</Label>
-        <Input id="date_of_birth" name="date_of_birth" type="date" required />
+        <DatePicker id="date_of_birth" name="date_of_birth" required startOnYears max={new Date().toISOString().slice(0, 10)} />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="mobile_number">Mobile number</Label>
@@ -126,11 +127,11 @@ export function NewCustomerForm({ agencyCodes }: { agencyCodes: string[] }) {
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="date_of_commencement">Date of commencement</Label>
-        <Input id="date_of_commencement" name="date_of_commencement" type="date" />
+        <DatePicker id="date_of_commencement" name="date_of_commencement" />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="maturity_date">Maturity date</Label>
-        <Input id="maturity_date" name="maturity_date" type="date" />
+        <DatePicker id="maturity_date" name="maturity_date" />
         <p className="text-xs text-muted-foreground">Empty = D.O.C. + term</p>
       </div>
       <div className="space-y-1.5">
@@ -143,7 +144,7 @@ export function NewCustomerForm({ agencyCodes }: { agencyCodes: string[] }) {
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="fup_month">F.U.P. (first unpaid premium month)</Label>
-        <Input id="fup_month" name="fup_month" type="month" />
+        <MonthPicker id="fup_month" name="fup_month" />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="note">Note</Label>

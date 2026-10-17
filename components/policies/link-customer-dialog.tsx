@@ -6,6 +6,7 @@ import { Link2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/primitives";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { CustomerPicker, type PickedCustomer } from "@/components/customers/customer-picker";
 import { createCustomerForPolicyAction, linkPolicyCustomerAction } from "@/app/(admin)/policies/actions";
@@ -72,7 +73,7 @@ export function LinkCustomerDialog({ policyId, holderName, linked }: { policyId:
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="lc-dob">Date of birth</Label>
-                <Input id="lc-dob" type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
+                <DatePicker id="lc-dob" value={dob} onChange={setDob} startOnYears max={new Date().toISOString().slice(0, 10)} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="lc-mobile">Mobile</Label>

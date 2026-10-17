@@ -10,6 +10,7 @@ import { Badge, Input, Label, Textarea } from "@/components/ui/primitives";
 import { Field } from "@/components/ui/misc";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CopyButton } from "@/components/copy-button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { FupBadge } from "@/components/policies/fup-badge";
 import { PremiumCalendar } from "@/components/policies/premium-calendar";
 import { PolicyStatusBadge } from "@/components/policies/policy-status-badge";
@@ -449,7 +450,7 @@ function EditCustomerDialog({ row, onClose }: { row: ReminderRow | null; onClose
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="r_dob">Date of birth</Label>
-              <Input id="r_dob" name="date_of_birth" type="date" defaultValue={c.date_of_birth ?? ""} />
+              <DatePicker id="r_dob" name="date_of_birth" defaultValue={c.date_of_birth ?? ""} startOnYears max={new Date().toISOString().slice(0, 10)} />
             </div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="r_email">Email</Label>
