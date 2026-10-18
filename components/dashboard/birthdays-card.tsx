@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/misc";
 import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/format";
 import { birthdayMessage } from "@/lib/messages/templates";
-import { MessageLangPicker, useMessageKit, useMessageLang, useSendMessage } from "@/components/messages/message-kit";
+import { MessageLangPicker, useMessageKit, useSendMessage } from "@/components/messages/message-kit";
 
 export interface Birthday {
   id: string;
@@ -39,7 +39,6 @@ export function BirthdaysCard({ birthdays }: { birthdays: Birthday[] }) {
   const todayCount = birthdays.filter((b) => b.days_left === 0).length;
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>(todayCount ? "today" : "week");
   const kit = useMessageKit();
-  const lang = useMessageLang();
   const send = useSendMessage();
   const max = TABS.find((t) => t.key === tab)!.max;
   const list = birthdays.filter((b) => b.days_left <= max);
@@ -110,7 +109,7 @@ export function BirthdaysCard({ birthdays }: { birthdays: Birthday[] }) {
                 {b.mobile_number ? (
                   <button
                     type="button"
-                    onClick={() => send(birthdayMessage(kit.templates, lang, b.full_name, b.turning), b.mobile_number)}
+                    onClick={() => send((l) => birthdayMessage(kit.templates, l, b.full_name, b.turning), b.mobile_number, b.full_name)}
                     title={`Send birthday wish to ${b.mobile_number}`}
                     aria-label={`Send birthday wish to ${b.full_name}`}
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100 transition-colors hover:bg-emerald-100"

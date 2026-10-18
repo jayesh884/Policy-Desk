@@ -2,9 +2,8 @@ import type { MessageImage } from "./templates";
 
 /*
  * Sending a WhatsApp message with an optional image, without the paid WhatsApp Business API:
- *  - phone / tablet: the share sheet gets the image and the text together (pick the customer in WhatsApp);
- *  - computer: the image is copied to the clipboard and the customer's chat opens with the text
- *    filled in — press Ctrl+V in the chat to attach the image.
+ * the customer's chat always opens with the text filled in; on a computer the image is copied
+ * to the clipboard (Ctrl+V in the chat attaches it), on a phone it can be saved to the gallery.
  * wa.me links can carry text only; WhatsApp does not accept image attachments through links.
  */
 
@@ -81,42 +80,31 @@ export function whatsappLink(text: string, mobile?: string | null): string {
   return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
 }
 
-export type SendResult = "opened" | "opened-image-copied" | "shared" | "cancelled";
+export type SendResult = "opened" | "opened-image-copied" | "opened-image-not-attached";
 
-/** Call from a click handler. */
+/**
+ * Opens the customer's own WhatsApp chat with the text filled in. Call from a click handler.
+ * Computer: the image is copied to the clipboard first (Ctrl+V in the chat attaches it).
+ * Phone: the chat opens straight away (phones block pop-ups that wait for anything); the
+ * caller offers "Save image" so it can be attached from the gallery.
+ */
 export async function sendWhatsApp(o: { text: string; mobile?: string | null; image?: MessageImage | null; overlay?: string[] }): Promise<SendResult> {
   const link = whatsappLink(o.text, o.mobile);
-  if (!o.image) {
-    window.open(link, "_blank", "noopener,noreferrer");
-    return "opened";
-  }
   const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-  const png = composeImage(o.image, o.overlay ?? []);
-
-  if (touch && typeof navigator.share === "function") {
-    try {
-      const file = new File([await png], "message.png", { type: "image/png" });
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], text: o.text });
-        return "shared";
-      }
-    } catch (e) {
-      if ((e as Error).name === "AbortError") return "cancelled";
-    }
+  if (!o.image || touch) {
     window.open(link, "_blank", "noopener,noreferrer");
-    return "opened";
+    return o.image ? "opened-image-not-attached" : "opened";
   }
-
   // Computer: copy first (needs this tab focused), then open the chat.
   let copied = false;
   try {
-    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": composeImage(o.image, o.overlay ?? []) })]);
     copied = true;
   } catch {
     copied = false;
   }
   window.open(link, "_blank", "noopener,noreferrer");
-  return copied ? "opened-image-copied" : "opened";
+  return copied ? "opened-image-copied" : "opened-image-not-attached";
 }
 
 /** Saves the composed image (fallback when the clipboard is not available). */

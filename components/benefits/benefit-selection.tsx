@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { FileSpreadsheet, MessageCircle } from "lucide-react";
 import { benefitMessage } from "@/lib/messages/templates";
-import { useMessageKit, useMessageLang, useSendMessage } from "@/components/messages/message-kit";
+import { useMessageKit, useSendMessage } from "@/components/messages/message-kit";
 import { Button } from "@/components/ui/button";
 import { createSelection, SelectionBarShell, Tick } from "@/components/selection";
 
@@ -52,12 +52,11 @@ export function BenefitSelectionBar() {
 /** WhatsApp button for one SB / maturity row (template + image in the chosen language). */
 export function BenefitSendButton({ b, mobile }: { b: { kind: "sb" | "maturity"; name: string; policy_number: string; date: string; amount: number | null }; mobile: string }) {
   const kit = useMessageKit();
-  const lang = useMessageLang();
   const send = useSendMessage();
   return (
     <button
       type="button"
-      onClick={() => send(benefitMessage(kit.templates, lang, b), mobile)}
+      onClick={() => send((l) => benefitMessage(kit.templates, l, b), mobile, b.name)}
       aria-label={`WhatsApp ${b.name}`}
       title="Send on WhatsApp"
       className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100 transition-colors hover:bg-emerald-100"

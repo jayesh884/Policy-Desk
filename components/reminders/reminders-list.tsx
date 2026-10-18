@@ -115,7 +115,7 @@ export function RemindersList({ rows, currentMonth, round }: { rows: ReminderRow
     }
     if (isDone(r)) return;
     const nth = countOf(r) + 1;
-    if (!(await send(messageFor(r, nth), mobile))) return;
+    if (!(await send((l) => premiumMessage(kit.templates, l, r, currentMonth, nth), mobile, r.policyholder_name))) return;
     if (!r.first_unpaid_premium) return;
     setSentNow((s) => {
       const local = localOf(r);
