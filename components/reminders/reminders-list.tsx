@@ -19,7 +19,8 @@ import { UpdateFupButton } from "@/components/policies/update-fup-button";
 import { cn } from "@/lib/utils/cn";
 import { formatDate, formatDateTime, formatINR, formatMonth } from "@/lib/utils/format";
 import { dueDateFromFup } from "@/lib/utils/normalize";
-import { reminderText, whatsappLink } from "@/lib/services/share-text";
+import { premiumMessage } from "@/lib/messages/templates";
+import { useMessageKit, useMessageLang, useSendMessage } from "@/components/messages/message-kit";
 import { updateCustomerAction } from "@/app/(admin)/customers/actions";
 import { markReminderSentAction, undoLastReminderAction } from "@/app/(admin)/reminders/actions";
 
@@ -100,7 +101,12 @@ export function RemindersList({ rows, currentMonth, round }: { rows: ReminderRow
   const details = rows.find((r) => r.id === detailsId) ?? null;
   const editing = rows.find((r) => r.id === editId) ?? null;
 
-  const sendReminder = (r: ReminderRow) => {
+  const kit = useMessageKit();
+  const lang = useMessageLang();
+  const send = useSendMessage();
+  const messageFor = (r: ReminderRow, nth: number) => premiumMessage(kit.templates, lang, r, currentMonth, nth);
+
+  const sendReminder = async (r: ReminderRow) => {
     const mobile = r.customer?.mobile_number;
     if (!mobile) {
       toast.error("Mobile number missing — add it first");
@@ -109,7 +115,7 @@ export function RemindersList({ rows, currentMonth, round }: { rows: ReminderRow
     }
     if (isDone(r)) return;
     const nth = countOf(r) + 1;
-    window.open(whatsappLink(reminderText(r, currentMonth, nth), mobile), "_blank", "noopener,noreferrer");
+    if (!(await send(messageFor(r, nth), mobile))) return;
     if (!r.first_unpaid_premium) return;
     setSentNow((s) => {
       const local = localOf(r);
@@ -260,6 +266,7 @@ export function RemindersList({ rows, currentMonth, round }: { rows: ReminderRow
         round={round}
         onClose={() => setDetailsId(null)}
         onSend={sendReminder}
+        messageFor={messageFor}
         onEdit={(r) => {
           setDetailsId(null);
           setEditId(r.id);
@@ -279,6 +286,7 @@ function DetailsDialog({
   onClose,
   onSend,
   onEdit,
+  messageFor,
 }: {
   row: ReminderRow | null;
   currentMonth: string;
@@ -288,6 +296,7 @@ function DetailsDialog({
   onClose: () => void;
   onSend: (r: ReminderRow) => void;
   onEdit: (r: ReminderRow) => void;
+  messageFor: (r: ReminderRow, nth: number) => { text: string };
 }) {
   const c = r?.customer;
   return (
@@ -380,7 +389,7 @@ function DetailsDialog({
 
             <details className="rounded-xl border p-3 text-sm">
               <summary className="cursor-pointer font-medium text-slate-700">Preview WhatsApp message</summary>
-              <pre className="mt-2 whitespace-pre-wrap font-sans text-xs leading-relaxed text-slate-600">{reminderText(r, currentMonth, log.length + 1)}</pre>
+              <pre className="mt-2 whitespace-pre-wrap font-sans text-xs leading-relaxed text-slate-600">{messageFor(r, log.length + 1).text}</pre>
             </details>
 
             <DialogFooter className="flex-wrap gap-2">

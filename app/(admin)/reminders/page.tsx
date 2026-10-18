@@ -1,12 +1,14 @@
 import { todayIst } from "@/lib/utils/policy-status";
 import Link from "next/link";
-import { ArrowLeft, BellRing, CheckCircle2, PhoneOff, Repeat2, Send } from "lucide-react";
+import { ArrowLeft, BellRing, CheckCircle2, MessageSquareText, PhoneOff, Repeat2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/auth/admin";
 import { Card } from "@/components/ui/primitives";
 import { EmptyState, PageHeader, Pagination } from "@/components/ui/misc";
 import { FilterBar } from "@/components/filter-bar";
 import { RemindersList, type ReminderRow } from "@/components/reminders/reminders-list";
+import { MessageKitProvider, MessageLangPicker } from "@/components/messages/message-kit";
+import { loadMessageKit } from "@/lib/messages/server";
 import { addMonths, currentMonthIso, formatDate, formatMonth } from "@/lib/utils/format";
 import { dueDateFromFup, PAYMENT_MODES } from "@/lib/utils/normalize";
 import { buildHref, pageParam, sanitizeSearch } from "@/lib/utils/search";
@@ -139,13 +141,21 @@ export default async function RemindersPage({
     { label: "Mobile missing", value: stats.noMobile, icon: PhoneOff, cls: "text-amber-600 bg-amber-50" },
   ];
 
+  const { templates, images } = await loadMessageKit(supabase);
+
   return (
-    <>
+    <MessageKitProvider kit={{ templates, images }}>
       <PageHeader
         title="Premium reminders"
         description={`WhatsApp reminders for premiums due · current month ${formatMonth(month)}`}
         actions={
           <>
+            <MessageLangPicker />
+            <Button variant="outline" asChild>
+              <Link href="/messages">
+                <MessageSquareText /> Edit messages
+              </Link>
+            </Button>
             {round > 1 && (
               <Button variant="outline" asChild>
                 <Link href={buildHref("/reminders", { ...sp, round: round - 1 === 1 ? undefined : round - 1, page: undefined })}>
@@ -227,6 +237,6 @@ export default async function RemindersPage({
           <EmptyState icon={BellRing} title="No premiums to remind" description="Nothing matches the selected period and filters." className="border-t" />
         )}
       </Card>
-    </>
+    </MessageKitProvider>
   );
 }

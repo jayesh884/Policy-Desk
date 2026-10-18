@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileSpreadsheet, Gift, MessageCircle, PartyPopper } from "lucide-react";
+import { FileSpreadsheet, Gift, PartyPopper } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/admin";
 import { Badge, Card } from "@/components/ui/primitives";
 import { EmptyState, PageHeader, Pagination } from "@/components/ui/misc";
@@ -7,8 +7,9 @@ import { FilterBar } from "@/components/filter-bar";
 import { CopyButton } from "@/components/copy-button";
 import { BENEFIT_PERIODS, benefitKey, loadBenefitList } from "@/lib/services/benefits";
 import { Button } from "@/components/ui/button";
-import { BenefitPageTick, BenefitSelectionBar, BenefitTick } from "@/components/benefits/benefit-selection";
-import { benefitText, whatsappLink } from "@/lib/services/share-text";
+import { BenefitPageTick, BenefitSelectionBar, BenefitSendButton, BenefitTick } from "@/components/benefits/benefit-selection";
+import { MessageKitProvider, MessageLangPicker } from "@/components/messages/message-kit";
+import { loadMessageKit } from "@/lib/messages/server";
 import { planName } from "@/lib/lic-plans";
 import { todayIst } from "@/lib/utils/policy-status";
 import { formatDate, formatINR } from "@/lib/utils/format";
@@ -27,19 +28,20 @@ export default async function BenefitsPage({
   const { supabase } = await requireAdmin();
   const today = todayIst();
   const page = pageParam(sp.page);
-  const { rows: filtered } = await loadBenefitList(supabase, sp, today);
+  const [{ rows: filtered }, msg] = await Promise.all([loadBenefitList(supabase, sp, today), loadMessageKit(supabase)]);
   const exportQuery = buildHref("", { type: sp.type, period: sp.period, q: sp.q }).replace(/^\?/, "");
   const rows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const sum = (k: "sb" | "maturity") => filtered.filter((r) => r.kind === k).reduce((a, r) => a + (r.amount ?? 0), 0);
   const cnt = (k: "sb" | "maturity") => filtered.filter((r) => r.kind === k).length;
 
   return (
-    <>
+    <MessageKitProvider kit={{ templates: msg.templates, images: msg.images }}>
       <PageHeader
         title="Survival benefits & maturities"
         description="Money coming to your customers — survival-benefit installments and policy maturities, from the agent app (LIC data)."
         actions={
           <>
+            <MessageLangPicker />
             <Button variant="outline" asChild>
               <a href={`/benefits/export${exportQuery ? `?${exportQuery}` : ""}`} download>
                 <FileSpreadsheet /> Export Excel (this view)
@@ -144,18 +146,7 @@ export default async function BenefitsPage({
                     </div>
                     <div className="flex shrink-0 items-center gap-3 sm:justify-end">
                       <span className="tabular text-base font-bold text-slate-900">{r.amount ? formatINR(r.amount, true) : "—"}</span>
-                      {r.mobile && (
-                        <a
-                          href={whatsappLink(benefitText({ kind: r.kind, name, policy_number: r.policy_number, date: r.date, amount: r.amount }), r.mobile)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`WhatsApp ${name}`}
-                          title="Send on WhatsApp"
-                          className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100 hover:bg-emerald-100"
-                        >
-                          <MessageCircle className="h-4 w-4" />
-                        </a>
-                      )}
+                      {r.mobile && <BenefitSendButton b={{ kind: r.kind, name, policy_number: r.policy_number, date: r.date, amount: r.amount }} mobile={r.mobile} />}
                     </div>
                   </li>
                 );
@@ -168,6 +159,6 @@ export default async function BenefitsPage({
         )}
       </Card>
       <BenefitSelectionBar />
-    </>
+    </MessageKitProvider>
   );
 }

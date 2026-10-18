@@ -21,6 +21,8 @@ const LABEL: Record<string, string> = {
   fup_update_requests: "Customer updates",
   premium_reminders: "Reminders sent",
   survival_benefits: "Survival benefits",
+  message_templates: "WhatsApp templates",
+  message_images: "Reminder images (settings)",
   audit_logs: "Audit logs (15 days)",
 };
 

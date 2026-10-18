@@ -133,14 +133,16 @@ export function PoliciesTable({ rows }: { rows: PolicyRow[] }) {
             <span className="pl-2">
               <Tick state={sel.has(p.id)} onChange={(on) => selection.toggle(p.id, entry(p).e, on)} label={`Select ${p.policy_number}`} />
             </span>
-            <Link href={`/policies/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-2 pr-4 active:bg-muted">
+            <Link href={`/policies/${p.id}`} className="flex min-w-0 flex-1 items-center gap-2 py-3 pl-2 pr-3 active:bg-muted">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{p.policyholder_name}</p>
                 {planName(p) && <p className="truncate text-xs text-muted-foreground">{planName(p)}</p>}
                 <p className="tabular flex items-center text-xs text-muted-foreground">
                   {p.policy_number}
                   <CopyButton value={p.policy_number} label="Copy policy number" className="h-6 w-6" />
-                  · {p.payment_mode ?? "—"} {formatINR(p.premium_amount)}
+                </p>
+                <p className="tabular truncate text-xs text-muted-foreground">
+                  {p.payment_mode ?? "—"} · <span className="font-medium text-slate-700">{formatINR(p.premium_amount)}</span>
                 </p>
                 {!p.customer_id && (
                   <Badge variant="warning" className="mt-1">
@@ -148,11 +150,12 @@ export function PoliciesTable({ rows }: { rows: PolicyRow[] }) {
                   </Badge>
                 )}
               </div>
-              <span className="flex flex-col items-end gap-1">
+              {/* Fixed-width column: long statuses ("Paid-up (reduced)") wrap inside it instead of covering the text. */}
+              <span className="flex w-[104px] shrink-0 flex-col items-end gap-1 text-right">
                 <FupBadge fup={p.first_unpaid_premium} maturity={p.maturity_date} marked={p.manual_status} />
-                <PolicyStatusBadge policy={p} />
+                <PolicyStatusBadge policy={p} compact />
               </span>
-              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
             </Link>
           </div>
         )}

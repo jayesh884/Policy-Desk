@@ -33,6 +33,8 @@ import { Suspense } from "react";
 import { DashboardRangeFilter } from "@/components/dashboard/range-filter";
 import { parseRange } from "@/lib/services/dashboard-range";
 import { loadDashboard } from "@/lib/services/dashboard-data";
+import { loadMessageKit } from "@/lib/messages/server";
+import { MessageKitProvider } from "@/components/messages/message-kit";
 
 export const metadata = { title: "Dashboard" };
 
@@ -41,7 +43,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const { supabase, fullName } = await requireAdmin();
   const sp = await searchParams;
   const range = parseRange(sp);
-  const d = await loadDashboard(supabase, range);
+  const [d, msg] = await Promise.all([loadDashboard(supabase, range), loadMessageKit(supabase)]);
+  const kit = { templates: msg.templates, images: msg.images };
   const { month, periodLabel, statusCounts, attention, dueList, selfUpdates, benefitWhen, upcomingSb, upcomingMat } = d;
   const s = d.stats;
   const ranged = range && d.commissionTotal !== null ? { commissionTotal: d.commissionTotal, stats: s! } : null;
@@ -321,7 +324,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             </CardContent>
           </Card>
         ))}
-        <BirthdaysCard birthdays={d.birthdays as Birthday[]} />
+        <MessageKitProvider kit={kit}>
+          <BirthdaysCard birthdays={d.birthdays as Birthday[]} />
+        </MessageKitProvider>
         <Card>
           <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
             <div>
