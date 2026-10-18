@@ -53,7 +53,7 @@ export function CustomerPicker({
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or mobile" className="pl-9" />
-        {loading && <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />}
+        {loading && <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></span>}
       </div>
       {value && (
         <div className="flex items-center justify-between rounded-md border border-primary/30 bg-accent px-3 py-2 text-sm">

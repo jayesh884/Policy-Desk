@@ -1,3 +1,4 @@
+import { todayIst } from "@/lib/utils/policy-status";
 import Link from "next/link";
 import { CalendarClock } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/admin";
@@ -42,6 +43,7 @@ export default async function DuesPage({
       { count: "exact" },
     )
     .not("first_unpaid_premium", "is", null)
+    .or(`maturity_date.is.null,maturity_date.gt.${todayIst()}`)
     .order("first_unpaid_premium", { ascending: true })
     .order("date_of_commencement", { ascending: true })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);

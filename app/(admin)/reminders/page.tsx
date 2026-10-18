@@ -1,3 +1,4 @@
+import { todayIst } from "@/lib/utils/policy-status";
 import Link from "next/link";
 import { ArrowLeft, BellRing, CheckCircle2, PhoneOff, Repeat2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -57,6 +58,8 @@ export default async function RemindersPage({
     )
     .gte("first_unpaid_premium", byDate ? `${dateFrom!.slice(0, 7)}-01` : addMonths(month, range.from))
     .lte("first_unpaid_premium", byDate ? `${dateTo!.slice(0, 7)}-01` : addMonths(month, range.to))
+    // Matured policies have no premium left to remind about.
+    .or(`maturity_date.is.null,maturity_date.gt.${todayIst()}`)
     .order("first_unpaid_premium", { ascending: true })
     .order("date_of_commencement", { ascending: true })
     .limit(2000);

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { NAV_SECTIONS, isActive } from "./nav-config";
-import { NavigationProgress } from "./navigation-progress";
 import { LogoMark } from "@/components/site/logo";
 import { signOutAction } from "@/app/login/actions";
 
@@ -146,9 +145,6 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
 
   return (
     <div className="min-h-dvh bg-background">
-      <Suspense fallback={null}>
-        <NavigationProgress />
-      </Suspense>
 
       {/* ── Sidebar ── */}
       <aside

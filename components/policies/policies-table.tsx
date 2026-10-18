@@ -73,7 +73,7 @@ const columns: ColumnDef<PolicyRow, unknown>[] = [
   { header: "Sum assured", accessorKey: "sum_assured", meta: { className: "text-right" }, cell: ({ getValue }) => <span className="tabular">{formatINR(getValue() as number, true)}</span> },
   { header: "Mode", accessorKey: "payment_mode", cell: ({ getValue }) => (getValue() as string) ?? "—" },
   { header: "Premium", accessorKey: "premium_amount", meta: { className: "text-right" }, cell: ({ getValue }) => <span className="tabular">{formatINR(getValue() as number)}</span> },
-  { header: "F.U.P.", accessorKey: "first_unpaid_premium", cell: ({ getValue }) => <FupBadge fup={getValue() as string | null} /> },
+  { header: "F.U.P.", accessorKey: "first_unpaid_premium", cell: ({ row }) => <FupBadge fup={row.original.first_unpaid_premium} maturity={row.original.maturity_date} /> },
   { header: "Status", id: "status", cell: ({ row }) => <PolicyStatusBadge policy={row.original} /> },
 ];
 
@@ -102,7 +102,7 @@ export function PoliciesTable({ rows }: { rows: PolicyRow[] }) {
             )}
           </div>
           <span className="flex flex-col items-end gap-1">
-            <FupBadge fup={p.first_unpaid_premium} />
+            <FupBadge fup={p.first_unpaid_premium} maturity={p.maturity_date} />
             <PolicyStatusBadge policy={p} />
           </span>
           <ChevronRight className="h-4 w-4 text-muted-foreground" />

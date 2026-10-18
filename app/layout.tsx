@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import { Suspense } from "react";
 import { Toaster } from "sonner";
+import { NavigationProgress } from "@/components/layout/navigation-progress";
 import "./globals.css";
 
 const font = Plus_Jakarta_Sans({
@@ -26,7 +28,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={font.variable}>
-      <body className="min-h-dvh font-sans">
+      <body className="min-h-screen min-h-dvh font-sans">
+        <Suspense fallback={null}>
+          <NavigationProgress />
+        </Suspense>
         {children}
         <Toaster position="top-center" richColors closeButton />
       </body>

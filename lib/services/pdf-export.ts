@@ -7,7 +7,7 @@ import { dueDateFromFup } from "@/lib/utils/normalize";
 import type { ShareCustomer, SharePolicy } from "./share-text";
 import { PDF_ILLUSTRATION } from "@/lib/assets/pdf-illustration";
 import { planName } from "@/lib/lic-plans";
-import { policyStatus, statusText, type PolicyStatusCode } from "@/lib/utils/policy-status";
+import { policyStatus, statusText, todayIst, type PolicyStatusCode } from "@/lib/utils/policy-status";
 
 /*
  * Branded PDF documents. Built-in PDF fonts have no ₹ glyph, so amounts use "Rs.".
@@ -54,6 +54,7 @@ const planText = (p: SharePolicy) => {
   return `${p.plan_term_premium_term ?? "-"}${name ? ` (${name})` : ""}`;
 };
 function fupText(p: SharePolicy) {
+  if (p.maturity_date && p.maturity_date <= todayIst()) return "Matured";
   return p.policy_status === "No premium due" && !p.first_unpaid_premium ? "No premium due" : p.first_unpaid_premium ? formatMonth(p.first_unpaid_premium) : "-";
 }
 
@@ -243,7 +244,7 @@ export function customerPdf(c: ShareCustomer, policies: SharePolicy[]): Uint8Arr
         ["Policyholder", p.policyholder_name, "Mode", p.payment_mode ?? "-"],
         ["Plan / Term / PPT", planText(p), "Premium", rs(p.premium_amount)],
         ["Date of commencement", d(p.date_of_commencement), "Sum assured", rs(p.sum_assured)],
-        ["F.U.P.", fupText(p), "Next due date", due ? d(due) : "-"],
+        ["F.U.P.", fupText(p), "Next due date", due && fupText(p) !== "Matured" ? d(due) : "-"],
         ["Maturity date", d(p.maturity_date), "", ""],
         ...(p.nominee_name ? [["Nominee", `${p.nominee_name}${p.nominee_relation ? ` (${p.nominee_relation})` : ""}`, "", ""]] : []),
       ],
@@ -320,7 +321,7 @@ export function policiesPdf(rows: ExportPolicyRow[], title: string, filterText: 
       rs(p.premium_amount),
       rs(p.sum_assured),
       fupText(p),
-      p.first_unpaid_premium ? d(dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement)) : "-",
+      p.first_unpaid_premium && fupText(p) !== "Matured" ? d(dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement)) : "-",
       statusText(policyStatus(p)).label,
       d(p.maturity_date),
       p.agency_code,

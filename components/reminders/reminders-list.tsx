@@ -165,7 +165,7 @@ export function RemindersList({ rows, currentMonth, round }: { rows: ReminderRow
                     <div className="flex items-start justify-between gap-2">
                       <p className="line-clamp-2 min-w-0 break-words font-semibold leading-snug text-slate-900">{r.policyholder_name}</p>
                       <span className="shrink-0 sm:hidden">
-                        <FupBadge fup={r.first_unpaid_premium} />
+                        <FupBadge fup={r.first_unpaid_premium} maturity={r.maturity_date} />
                       </span>
                     </div>
                     <p className="tabular mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-slate-500">
@@ -201,7 +201,7 @@ export function RemindersList({ rows, currentMonth, round }: { rows: ReminderRow
                 </div>
                 <div className="grid grid-cols-[auto_1fr] gap-2 pl-[52px] sm:flex sm:shrink-0 sm:items-center sm:pl-0">
                   <span className="hidden sm:inline-flex">
-                    <FupBadge fup={r.first_unpaid_premium} />
+                    <FupBadge fup={r.first_unpaid_premium} maturity={r.maturity_date} />
                   </span>
                   <Button
                     variant="outline"
@@ -338,7 +338,7 @@ function DetailsDialog({
                 <Field label="Maturity">{formatDate(r.maturity_date)}</Field>
                 <Field label="F.U.P. / due date">
                   <span className="inline-flex flex-wrap items-center gap-1.5">
-                    <FupBadge fup={r.first_unpaid_premium} />
+                    <FupBadge fup={r.first_unpaid_premium} maturity={r.maturity_date} />
                     <span className="tabular text-xs text-muted-foreground">{formatDate(dueDateFromFup(r.first_unpaid_premium, r.date_of_commencement))}</span>
                   </span>
                 </Field>

@@ -21,7 +21,7 @@ import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from
 import { EmptyState, PageHeader, StatCard } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { CommissionChart, FupByMonthChart, ModeChart } from "@/components/dashboard/charts";
-import { addMonths, currentMonthIso, formatDateTime, formatINR, formatINRCompact, formatMonth } from "@/lib/utils/format";
+import { addMonths, currentMonthIso, formatDate, formatDateTime, formatINR, formatINRCompact, formatMonth } from "@/lib/utils/format";
 import { BATCH_STATUS, IMPORT_TYPE_LABEL } from "@/lib/constants";
 import { displayFieldValue } from "@/lib/utils/display";
 import { FupBadge } from "@/components/policies/fup-badge";
@@ -32,6 +32,10 @@ import { policyStatus, statusText, STATUS_TONE, type PolicyStatus, type PolicySt
 import { cn } from "@/lib/utils/cn";
 import { loadBenefits } from "@/lib/services/benefits";
 import { todayIst } from "@/lib/utils/policy-status";
+import { Suspense } from "react";
+import { DashboardRangeFilter } from "@/components/dashboard/range-filter";
+import { parseRange, rangeStats } from "@/lib/services/dashboard-range";
+import { dueDateFromFup } from "@/lib/utils/normalize";
 
 export const metadata = { title: "Dashboard" };
 
@@ -51,28 +55,36 @@ interface Stats {
   commission_by_month: { month: string; premium: number; commission: number }[];
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
   const { supabase, fullName } = await requireAdmin();
   const month = currentMonthIso();
+  const range = parseRange(await searchParams);
+  const rangeEnd = range ? new Date(Date.parse(`${range.to}T00:00:00Z`) + 86400000).toISOString().slice(0, 10) : null;
+  const periodLabel = range ? `${formatDate(range.from)} – ${formatDate(range.to)}` : null;
 
   const [statsRes, duesRes, importsRes, historyRes, customersRes, requestsRes, birthdaysRes] = await Promise.all([
     supabase.rpc("dashboard_stats"),
     supabase
       .from("policies")
-      .select("id, policy_number, policyholder_name, first_unpaid_premium, payment_mode, premium_amount")
-      .gte("first_unpaid_premium", month)
-      .lte("first_unpaid_premium", addMonths(month, 1))
+      .select("id, policy_number, policyholder_name, first_unpaid_premium, payment_mode, premium_amount, date_of_commencement")
+      .gte("first_unpaid_premium", range ? `${range.from.slice(0, 7)}-01` : month)
+      .lte("first_unpaid_premium", range ? `${range.to.slice(0, 7)}-01` : addMonths(month, 1))
+      .or(`maturity_date.is.null,maturity_date.gt.${todayIst()}`)
       .order("first_unpaid_premium", { ascending: true })
-      .limit(8),
+      .limit(range ? 400 : 8),
     supabase
       .from("import_batches")
       .select("id, import_type, original_filename, status, uploaded_at, total_records, reporting_period")
+      .gte("uploaded_at", range?.from ?? "1900-01-01")
+      .lt("uploaded_at", rangeEnd ?? "2999-01-01")
       .order("uploaded_at", { ascending: false })
       .limit(5),
     supabase
       .from("policy_update_history")
       .select("id, previous_value, new_value, updated_at, policy_id, policies(policy_number, policyholder_name)")
       .eq("field_name", "policy.first_unpaid_premium")
+      .gte("updated_at", range?.from ?? "1900-01-01")
+      .lt("updated_at", rangeEnd ?? "2999-01-01")
       .order("updated_at", { ascending: false })
       .limit(6),
     supabase.from("customers").select("id, full_name, updated_at").order("updated_at", { ascending: false }).limit(5),
@@ -80,16 +92,28 @@ export default async function DashboardPage() {
       .from("fup_update_requests")
       .select("id, status, from_fup, to_fup, created_at, payment_date, policies(id, policy_number, first_unpaid_premium), customers(id, full_name)")
       .in("status", ["APPLIED", "PENDING"])
-      .gte("created_at", new Date(Date.now() - 30 * 86400000).toISOString())
+      .gte("created_at", range?.from ?? new Date(Date.now() - 30 * 86400000).toISOString())
+      .lt("created_at", rangeEnd ?? "2999-01-01")
       .order("created_at", { ascending: false })
       .limit(8),
     supabase.rpc("upcoming_birthdays", { p_days: 30 }),
   ]);
   const selfUpdates = requestsRes.data ?? [];
+  // With a period: only premiums whose due date (F.U.P. month + D.O.C. day) falls inside it.
+  const dueList = range
+    ? (duesRes.data ?? [])
+        .filter((p) => {
+          const d = dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement);
+          return !!d && d >= range.from && d <= range.to;
+        })
+        .slice(0, 8)
+    : duesRes.data ?? [];
+
+  const ranged = range ? await rangeStats(supabase, range) : null;
 
   // LIC-rule status of every policy (computed, not stored).
-  const statusCounts: Record<string, number> = {};
-  for (let from = 0; ; from += 1000) {
+  const statusCounts: Record<string, number> = ranged ? ranged.statusCounts : {};
+  for (let from = 0; !ranged; from += 1000) {
     const { data: page } = await supabase.from("policies").select(STATUS_COLUMNS).range(from, from + 999);
     for (const p of (page ?? []) as unknown as StatusPolicy[]) {
       const code = policyStatus(p).code;
@@ -101,11 +125,12 @@ export default async function DashboardPage() {
 
   const today = todayIst();
   const yearAhead = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`;
-  const benefits = await loadBenefits(supabase, { from: today, to: yearAhead, kinds: ["sb", "maturity"] });
+  const benefits = await loadBenefits(supabase, { from: range?.from ?? today, to: range?.to ?? yearAhead, kinds: ["sb", "maturity"] });
+  const benefitWhen = periodLabel ? `in ${periodLabel}` : "in the next 12 months";
   const upcomingSb = benefits.filter((b) => b.kind === "sb");
   const upcomingMat = benefits.filter((b) => b.kind === "maturity");
 
-  const s = (statsRes.data ?? null) as Stats | null;
+  const s = (ranged ? ranged.stats : statsRes.data ?? null) as Stats | null;
   const firstName = fullName.split(" ")[0];
 
   return (
@@ -134,6 +159,10 @@ export default async function DashboardPage() {
         }
       />
 
+      <Suspense fallback={null}>
+        <DashboardRangeFilter />
+      </Suspense>
+
       {statsRes.error && (
         <Card className="mb-6 border-red-200 bg-red-50 p-4 text-sm text-red-700">
           Could not load statistics: {statsRes.error.message}. Check that the database migration has been applied.
@@ -145,7 +174,7 @@ export default async function DashboardPage() {
           <div className="flex items-center gap-3 border-b border-sky-100 bg-sky-50 px-4 py-3 md:px-5">
             <BellRing className="h-5 w-5 shrink-0 text-sky-600" />
             <p className="min-w-0 flex-1 text-sm text-sky-900">
-              <strong>{selfUpdates.length}</strong> premium{selfUpdates.length === 1 ? "" : "s"} marked paid by customers in the last 30 days. F.U.P. has
+              <strong>{selfUpdates.length}</strong> premium{selfUpdates.length === 1 ? "" : "s"} marked paid by customers {periodLabel ? `in ${periodLabel}` : "in the last 30 days"}. F.U.P. has
               already moved — move it back if LIC has not received the payment.
             </p>
             <Link href="/fup-requests" className="shrink-0 text-sm font-semibold text-sky-700 hover:underline">
@@ -188,18 +217,18 @@ export default async function DashboardPage() {
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard label="Customers" value={s?.total_customers ?? "—"} icon={Users} href="/customers" />
+        <StatCard label={range ? "Customers (new policies)" : "Customers"} value={s?.total_customers ?? "—"} icon={Users} href="/customers" />
         <StatCard
-          label="Policies"
+          label={range ? "Policies started" : "Policies"}
           value={s?.total_policies ?? "—"}
           hint={s?.unlinked_policies ? `${s.unlinked_policies} not linked to a customer` : undefined}
           icon={ScrollText}
           href="/policies"
         />
         <StatCard
-          label="Due this month"
+          label={range ? "Premiums due in period" : "Due this month"}
           value={s?.due_this_month ?? "—"}
-          hint={s ? `${s.due_next_month} next month` : undefined}
+          hint={s ? (range ? `${s.due_next_month} overdue from before` : `${s.due_next_month} next month`) : undefined}
           icon={CalendarClock}
           href="/dues"
           tone="warning"
@@ -213,31 +242,43 @@ export default async function DashboardPage() {
           tone="danger"
         />
         <StatCard
-          label="F.U.P. updates · 30 days"
+          label={range ? "F.U.P. updates in period" : "F.U.P. updates · 30 days"}
           value={s?.fup_updates_30d ?? "—"}
           icon={History}
           href="/fup-history"
           tone="success"
         />
         <StatCard
-          label="Pending imports"
+          label={range ? "Imports in period" : "Pending imports"}
           value={s?.imports_awaiting ?? "—"}
-          hint={s?.unmatched_staged ? `${s.unmatched_staged} new / unmatched rows` : "Awaiting approval"}
+          hint={range ? "Files uploaded" : s?.unmatched_staged ? `${s.unmatched_staged} new / unmatched rows` : "Awaiting approval"}
           icon={FolderClock}
           href="/imports?status=STAGED"
           tone={s?.imports_awaiting ? "warning" : "default"}
         />
         <StatCard
-          label="Annualised premium"
+          label={range ? "Annualised premium (new)" : "Annualised premium"}
           value={s ? formatINRCompact(s.annualized_premium) : "—"}
           hint={s ? `${formatINR(s.annualized_premium, true)} per year` : "Yearly premium value"}
           icon={IndianRupee}
           href="/policies"
         />
         <StatCard
-          label="Commission"
-          value={s?.commission_by_month.length ? formatINRCompact(s.commission_by_month[s.commission_by_month.length - 1].commission) : "—"}
-          hint={s?.commission_by_month.length ? formatMonth(`${s.commission_by_month[s.commission_by_month.length - 1].month}-01`) : "No bills yet"}
+          label={range ? "Commission in period" : "Commission"}
+          value={
+            ranged
+              ? formatINRCompact(ranged.commissionTotal)
+              : s?.commission_by_month.length
+                ? formatINRCompact(s.commission_by_month[s.commission_by_month.length - 1].commission)
+                : "—"
+          }
+          hint={
+            ranged
+              ? `${ranged.stats.commission_by_month.length} bill month(s)`
+              : s?.commission_by_month.length
+                ? formatMonth(`${s.commission_by_month[s.commission_by_month.length - 1].month}-01`)
+                : "No bills yet"
+          }
           icon={ReceiptIndianRupee}
           href="/imports/commission"
         />
@@ -245,7 +286,7 @@ export default async function DashboardPage() {
 
       <Card className="mt-4">
         <CardHeader className="pb-3">
-          <CardTitle>Policy status (LIC rules)</CardTitle>
+          <CardTitle>Policy status (LIC rules){range ? " · policies started in period" : ""}</CardTitle>
           <CardDescription>Grace: Monthly 15 days, others 30 · revival within 5 years of F.U.P. · Closed after 5 years unpaid</CardDescription>
         </CardHeader>
         <CardContent>
@@ -287,7 +328,7 @@ export default async function DashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle>Payment modes</CardTitle>
-            <CardDescription>Share of policies by premium frequency</CardDescription>
+            <CardDescription>{range ? "Policies started in the period, by premium frequency" : "Share of policies by premium frequency"}</CardDescription>
           </CardHeader>
           <CardContent>
             <ModeChart data={s?.mode_breakdown ?? []} />
@@ -309,7 +350,7 @@ export default async function DashboardPage() {
                   <Icon className="h-[18px] w-[18px] text-indigo-500" /> {title}
                 </CardTitle>
                 <CardDescription>
-                  {list.length} in the next 12 months · {formatINRCompact(list.reduce((a, b) => a + (b.amount ?? 0), 0))}
+                  {list.length} {benefitWhen} · {formatINRCompact(list.reduce((a, b) => a + (b.amount ?? 0), 0))}
                 </CardDescription>
               </div>
               <Button variant="ghost" size="sm" asChild>
@@ -342,7 +383,7 @@ export default async function DashboardPage() {
                   ))}
                 </ul>
               ) : (
-                <EmptyState icon={Icon} title="Nothing in the next 12 months" />
+                <EmptyState icon={Icon} title={`Nothing ${benefitWhen}`} />
               )}
             </CardContent>
           </Card>
@@ -352,16 +393,16 @@ export default async function DashboardPage() {
           <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
             <div>
               <CardTitle>Upcoming premium dues</CardTitle>
-              <CardDescription>F.U.P. {formatMonth(month)} – {formatMonth(addMonths(month, 1))}</CardDescription>
+              <CardDescription>{periodLabel ? `Due ${periodLabel}` : `F.U.P. ${formatMonth(month)} – ${formatMonth(addMonths(month, 1))}`}</CardDescription>
             </div>
             <Button variant="ghost" size="sm" asChild>
               <Link href="/dues">View all</Link>
             </Button>
           </CardHeader>
           <CardContent className="px-0 pb-2 md:px-0">
-            {duesRes.data?.length ? (
+            {dueList.length ? (
               <ul className="divide-y">
-                {duesRes.data.map((p) => (
+                {dueList.map((p) => (
                   <li key={p.id}>
                     <Link href={`/policies/${p.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/50 md:px-5">
                       <div className="min-w-0 flex-1">

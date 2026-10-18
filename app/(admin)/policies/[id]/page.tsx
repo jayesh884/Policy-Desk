@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, BellRing, Gift, History, Pencil, ReceiptIndianRupee, FileText } from "lucide-react";
+import { AlertTriangle, BellRing, CalendarClock, Gift, History, PartyPopper, Pencil, ReceiptIndianRupee, FileText, ScrollText, ShieldCheck, UserRound } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/admin";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Table, TBody, TD, TH, THead, TR } from "@/components/ui/primitives";
@@ -72,6 +72,7 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
 
   const customer = p.customers as { id: string; full_name: string; date_of_birth: string | null; mobile_number: string | null; address: string | null } | null;
   const nextDue = dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement);
+  const matured = !!p.maturity_date && p.maturity_date <= today;
 
   return (
     <>
@@ -86,8 +87,8 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
         description={`${p.policyholder_name} · Agency ${p.agency_code}`}
         actions={
           <>
-            <UpdateFupButton policyId={p.id} fup={p.first_unpaid_premium} mode={p.payment_mode} doc={p.date_of_commencement} />
-            <RevertFupButton policyId={p.id} fup={p.first_unpaid_premium} />
+            {!matured && <UpdateFupButton policyId={p.id} fup={p.first_unpaid_premium} mode={p.payment_mode} doc={p.date_of_commencement} />}
+            {!matured && <RevertFupButton policyId={p.id} fup={p.first_unpaid_premium} />}
             <ShareActions
               text={policyShareText(p)}
               whatsappHref={whatsappLink(policyShareText(p), (p.customers as { mobile_number?: string | null } | null)?.mobile_number)}
@@ -136,107 +137,179 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
         </Card>
       )}
 
+      {/* Summary strip */}
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="rounded-2xl bg-gradient-to-br from-indigo-500 to-indigo-600 p-4 text-white shadow-[0_14px_30px_-16px_rgb(79_70_229/0.7)]">
+          <p className="text-xs font-medium text-indigo-100">Sum assured</p>
+          <p className="tabular mt-1 text-xl font-bold">{formatINR(p.sum_assured, true)}</p>
+          <p className="mt-0.5 truncate text-xs text-indigo-100">{planName(p) ?? `Plan ${p.plan_term_premium_term ?? "—"}`}</p>
+        </div>
+        <div className="rounded-2xl bg-gradient-to-br from-sky-500 to-cyan-500 p-4 text-white shadow-[0_14px_30px_-16px_rgb(14_165_233/0.7)]">
+          <p className="text-xs font-medium text-sky-50">Premium</p>
+          <p className="tabular mt-1 text-xl font-bold">{formatINR(p.premium_amount)}</p>
+          <p className="mt-0.5 text-xs text-sky-50">{p.payment_mode ?? "Mode not set"}</p>
+        </div>
+        {matured ? (
+          <div className="rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-500 p-4 text-white shadow-[0_14px_30px_-16px_rgb(139_92_246/0.7)]">
+            <p className="text-xs font-medium text-violet-100">Matured on</p>
+            <p className="tabular mt-1 text-xl font-bold">{formatDate(p.maturity_date)}</p>
+            <p className="mt-0.5 text-xs text-violet-100">No premium due</p>
+          </div>
+        ) : (
+          <div className="rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 p-4 text-white shadow-[0_14px_30px_-16px_rgb(245_158_11/0.7)]">
+            <p className="text-xs font-medium text-amber-50">Next due</p>
+            <p className="tabular mt-1 text-xl font-bold">{nextDue ? formatDate(nextDue) : "—"}</p>
+            <p className="mt-0.5 text-xs text-amber-50">F.U.P. {formatMonth(p.first_unpaid_premium)}</p>
+          </div>
+        )}
+        <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80">
+          <p className="text-xs font-medium text-slate-500">Policy status</p>
+          <div className="mt-1.5">
+            <PolicyStatusBadge policy={p} />
+          </div>
+          <p className="mt-1.5 text-xs text-slate-500">Maturity {formatDate(p.maturity_date)}</p>
+        </div>
+      </div>
+
       <div className="grid gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader>
-            <CardTitle>Policy details</CardTitle>
+            <CardTitle className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                <ScrollText className="h-4 w-4" />
+              </span>
+              Policy details
+            </CardTitle>
           </CardHeader>
-          <CardContent>
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-3">
-              <Field label="Policy number">
-                <span className="inline-flex items-center gap-1">
-                  <span className="tabular">{p.policy_number}</span>
-                  <CopyButton value={p.policy_number} label="Copy policy number" />
-                </span>
-              </Field>
-              <Field label="Policyholder">{p.policyholder_name}</Field>
-              <Field label="Customer">
-                {customer ? (
-                  <Link href={`/customers/${customer.id}`} className="text-primary hover:underline">
-                    {customer.full_name}
-                  </Link>
-                ) : (
-                  "Not linked"
-                )}
-              </Field>
-              <Field label="Date of birth">{formatDate(customer?.date_of_birth)}</Field>
-              <Field label="Mobile">{customer?.mobile_number ?? "—"}</Field>
-              <Field label="Address" className="col-span-2">
-                {customer?.address ?? "—"}
-              </Field>
-              <Field label="Agency code">{p.agency_code}</Field>
-              <Field label="Plan/T/PT">{p.plan_term_premium_term ?? "—"}</Field>
-              {planName(p) && <Field label="Plan name">{planName(p)}</Field>}
-              <Field label="Plan · Term · PPT">
-                {p.plan_number ?? "—"} · {p.policy_term ?? "—"} · {p.premium_paying_term ?? "—"}
-              </Field>
-              <Field label="Date of commencement">{formatDate(p.date_of_commencement)}</Field>
-              <Field label="Maturity date">{formatDate(p.maturity_date)}</Field>
-              <Field label="Sum assured">{formatINR(p.sum_assured, true)}</Field>
-              <Field label="Premium">{formatINR(p.premium_amount)}</Field>
-              <Field label="Mode">{p.payment_mode ?? "—"}</Field>
-              <Field label="Source">
-                <Badge variant="neutral">{p.source.replace(/_/g, " ").toLowerCase()}</Badge>
-              </Field>
-              <Field label="Policy status (LIC rules)" className="col-span-2 md:col-span-3">
-                <PolicyStatusBadge policy={p} detail />
-              </Field>
-              {p.policy_status && (
-                <Field label="Status in LIC record">
-                  <Badge variant="neutral">{p.policy_status}</Badge>
+          <CardContent className="space-y-3">
+            <section className="rounded-xl bg-indigo-50/50 p-4 ring-1 ring-indigo-100">
+              <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-indigo-700">
+                <UserRound className="h-3.5 w-3.5" /> Customer
+              </p>
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-3">
+                <Field label="Policy number">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="tabular">{p.policy_number}</span>
+                    <CopyButton value={p.policy_number} label="Copy policy number" />
+                  </span>
                 </Field>
-              )}
-              <Field label="Last updated">{formatDateTime(p.updated_at)}</Field>
-            </dl>
+                <Field label="Policyholder">{p.policyholder_name}</Field>
+                <Field label="Customer">
+                  {customer ? (
+                    <Link href={`/customers/${customer.id}`} className="text-primary hover:underline">
+                      {customer.full_name}
+                    </Link>
+                  ) : (
+                    "Not linked"
+                  )}
+                </Field>
+                <Field label="Date of birth">{formatDate(customer?.date_of_birth)}</Field>
+                <Field label="Mobile">{customer?.mobile_number ?? "—"}</Field>
+                <Field label="Address" className="col-span-2 md:col-span-1">
+                  {customer?.address ?? "—"}
+                </Field>
+              </dl>
+            </section>
+
+            <section className="rounded-xl bg-sky-50/50 p-4 ring-1 ring-sky-100">
+              <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-sky-700">
+                <FileText className="h-3.5 w-3.5" /> Plan
+              </p>
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-3">
+                <Field label="Plan / Term / PPT">{p.plan_term_premium_term ?? "—"}</Field>
+                {planName(p) && <Field label="Plan name">{planName(p)}</Field>}
+                <Field label="Agency code">{p.agency_code}</Field>
+                <Field label="Date of commencement">{formatDate(p.date_of_commencement)}</Field>
+                <Field label="Maturity date">{formatDate(p.maturity_date)}</Field>
+                <Field label="Sum assured">{formatINR(p.sum_assured, true)}</Field>
+                <Field label="Premium">{formatINR(p.premium_amount)}</Field>
+                <Field label="Mode">{p.payment_mode ?? "—"}</Field>
+                <Field label="Source">
+                  <Badge variant="neutral">{p.source.replace(/_/g, " ").toLowerCase()}</Badge>
+                </Field>
+              </dl>
+            </section>
+
+            <section className="rounded-xl bg-emerald-50/40 p-4 ring-1 ring-emerald-100">
+              <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-emerald-700">
+                <ShieldCheck className="h-3.5 w-3.5" /> Status
+              </p>
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-3">
+                <Field label="Policy status (LIC rules)" className="col-span-2">
+                  <PolicyStatusBadge policy={p} detail />
+                </Field>
+                {p.policy_status && (
+                  <Field label="Status in LIC record">
+                    <Badge variant="neutral">{p.policy_status}</Badge>
+                  </Field>
+                )}
+                <Field label="Last updated">{formatDateTime(p.updated_at)}</Field>
+              </dl>
+            </section>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>Premium due</CardTitle>
-            <CardDescription>Based on stored F.U.P. and latest LIC due list</CardDescription>
+            <CardTitle className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                <CalendarClock className="h-4 w-4" />
+              </span>
+              Premium due
+            </CardTitle>
+            <CardDescription>{matured ? "This policy has matured" : "Based on stored F.U.P. and latest LIC due list"}</CardDescription>
           </CardHeader>
           <CardContent>
-            <dl className="grid gap-4">
-              <Field label="F.U.P.">
-                {p.policy_status === "No premium due" && !p.first_unpaid_premium ? (
-                  <Badge variant="success">No premium due</Badge>
-                ) : (
-                  <FupBadge fup={p.first_unpaid_premium} />
-                )}
-                {p.first_unpaid_premium_source && (
-                  <span className="ml-2 text-xs text-muted-foreground">source: {p.first_unpaid_premium_source}</span>
-                )}
-              </Field>
-              <Field label="Next due date (F.U.P. month, D.O.C. day)">{formatDate(nextDue)}</Field>
-              <Field label="Latest due list">
-                {p.due_list_month ? (
-                  <>
-                    {formatMonth(p.due_list_month)} · {p.due_list_installments ?? "—"} installment(s) ·{" "}
-                    {formatINR(p.due_list_total_premium)}
-                    {p.due_list_flag && (
-                      <Badge variant="info" className="ml-2">
-                        {FLAG_LABEL[p.due_list_flag] ?? p.due_list_flag}
-                      </Badge>
+            {matured ? (
+              <div className="rounded-xl bg-gradient-to-br from-violet-50 to-fuchsia-50 p-4 ring-1 ring-violet-200">
+                <p className="flex items-center gap-2 font-semibold text-violet-800">
+                  <PartyPopper className="h-5 w-5" /> Matured on {formatDate(p.maturity_date)}
+                </p>
+                <p className="mt-1 text-sm text-violet-700">No premium is due any more. Maturity benefit is payable as per the policy terms.</p>
+              </div>
+            ) : (
+              <>
+                <dl className="grid gap-4">
+                  <Field label="F.U.P.">
+                    {p.policy_status === "No premium due" && !p.first_unpaid_premium ? (
+                      <Badge variant="success">No premium due</Badge>
+                    ) : (
+                      <FupBadge fup={p.first_unpaid_premium} />
                     )}
-                  </>
-                ) : (
-                  "Not in any imported due list"
-                )}
-              </Field>
-            </dl>
-            <PremiumCalendar
-              className="mt-5 border-t pt-4"
-              fup={p.first_unpaid_premium}
-              mode={p.payment_mode}
-              doc={p.date_of_commencement}
-              ppt={p.premium_paying_term}
-              noPremiumDue={p.policy_status === "No premium due"}
-            />
+                    {p.first_unpaid_premium_source && (
+                      <span className="ml-2 text-xs text-muted-foreground">source: {p.first_unpaid_premium_source}</span>
+                    )}
+                  </Field>
+                  <Field label="Next due date (F.U.P. month, D.O.C. day)">{formatDate(nextDue)}</Field>
+                  <Field label="Latest due list">
+                    {p.due_list_month ? (
+                      <>
+                        {formatMonth(p.due_list_month)} · {p.due_list_installments ?? "—"} installment(s) ·{" "}
+                        {formatINR(p.due_list_total_premium)}
+                        {p.due_list_flag && (
+                          <Badge variant="info" className="ml-2">
+                            {FLAG_LABEL[p.due_list_flag] ?? p.due_list_flag}
+                          </Badge>
+                        )}
+                      </>
+                    ) : (
+                      "Not in any imported due list"
+                    )}
+                  </Field>
+                </dl>
+                <PremiumCalendar
+                  className="mt-5 border-t pt-4"
+                  fup={p.first_unpaid_premium}
+                  mode={p.payment_mode}
+                  doc={p.date_of_commencement}
+                  ppt={p.premium_paying_term}
+                  noPremiumDue={p.policy_status === "No premium due"}
+                />
+              </>
+            )}
           </CardContent>
         </Card>
       </div>
-
       <Card className="mt-4">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">

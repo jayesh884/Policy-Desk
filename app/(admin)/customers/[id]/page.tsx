@@ -145,7 +145,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                         </p>
                       </div>
                       <span className="flex shrink-0 flex-col items-end gap-1">
-                        <FupBadge fup={p.first_unpaid_premium} />
+                        <FupBadge fup={p.first_unpaid_premium} maturity={p.maturity_date} />
                         <PolicyStatusBadge policy={p} />
                       </span>
                     </Link>

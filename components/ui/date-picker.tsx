@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import * as Popover from "@radix-ui/react-popover";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 
@@ -37,36 +38,6 @@ function displayToIso(text: string): string | null {
   if (!m) return null;
   const iso = `${m[3]}-${m[2]}-${m[1]}`;
   return isValidIso(iso) ? iso : null;
-}
-
-function useOutside(ref: React.RefObject<HTMLElement | null>, open: boolean, close: () => void) {
-  React.useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent | TouchEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) close();
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("touchstart", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("touchstart", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open, close, ref]);
-}
-
-/** Opens below the field, or above it when there is no room below. */
-function usePlacement(anchor: React.RefObject<HTMLElement | null>, open: boolean) {
-  const [up, setUp] = React.useState(false);
-  React.useLayoutEffect(() => {
-    if (!open || !anchor.current) return;
-    const r = anchor.current.getBoundingClientRect();
-    const below = window.innerHeight - r.bottom;
-    setUp(below < 380 && r.top > below);
-  }, [open, anchor]);
-  return up;
 }
 
 interface PanelProps {
@@ -250,6 +221,20 @@ function Panel(p: PanelProps) {
 const fieldCls =
   "flex h-10 w-full rounded-lg border border-input bg-white py-2 pl-3 pr-10 text-sm text-slate-900 shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground hover:border-slate-300 focus-visible:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive md:h-9";
 
+/**
+ * The calendar opens in a top-level layer (portal), so cards with overflow-hidden, dialogs or
+ * the screen edge never crop it. It sits under the field, or above when there is no room.
+ */
+const CONTENT_PROPS = {
+  side: "bottom" as const,
+  align: "start" as const,
+  sideOffset: 6,
+  collisionPadding: 12,
+  // No auto-focus: on phones focusing would scroll the page and open the keyboard.
+  onOpenAutoFocus: (e: Event) => e.preventDefault(),
+  className: "z-[90] outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
+};
+
 export interface DatePickerProps {
   id?: string;
   name?: string;
@@ -300,11 +285,7 @@ export function DatePicker({
   const [view, setView] = React.useState<View>("days");
   const t0 = todayParts();
   const [cursor, setCursor] = React.useState(() => (isValidIso(iso) ? { y: Number(iso.slice(0, 4)), m: Number(iso.slice(5, 7)) - 1 } : { y: t0.y, m: t0.m }));
-  const wrap = React.useRef<HTMLDivElement>(null);
-  const up = usePlacement(wrap, open);
-  useOutside(wrap, open, () => setOpen(false));
 
-  // Keep the text in sync when the value changes from outside.
   // A half-typed date is left alone; a complete one (or a cleared value) follows `iso`.
   React.useEffect(() => {
     if (iso === "") {
@@ -319,55 +300,65 @@ export function DatePicker({
     if (!controlled) setInner(next);
     onChange?.(next);
   };
-  const openPanel = () => {
-    if (disabled) return;
+  const prepare = () => {
     if (isValidIso(iso)) setCursor({ y: Number(iso.slice(0, 4)), m: Number(iso.slice(5, 7)) - 1 });
     else if (startOnYears) setCursor({ y: t0.y - 30, m: 0 });
     setView(!isValidIso(iso) && startOnYears ? "years" : "days");
-    setOpen(true);
   };
   const selected = isValidIso(iso) ? { y: Number(iso.slice(0, 4)), m: Number(iso.slice(5, 7)) - 1, d: Number(iso.slice(8, 10)) } : null;
   const invalid = text !== "" && !displayToIso(text);
+  const pick = (d: string) => {
+    commit(d);
+    setText(isoToDisplay(d));
+    setOpen(false);
+  };
 
   return (
-    <div ref={wrap} className={cn("relative", className)}>
-      {icon && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">{icon}</span>}
-      <input
-        id={id}
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        disabled={disabled}
-        required={required}
-        aria-label={ariaLabel}
-        aria-invalid={invalid || undefined}
-        placeholder={placeholder}
-        value={text}
-        onChange={(e) => {
-          const masked = maskDate(e.target.value);
-          setText(masked);
-          const parsed = displayToIso(masked);
-          if (parsed && (!min || parsed >= min) && (!max || parsed <= max)) commit(parsed);
-          else if (masked === "") commit("");
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowDown" && e.altKey) openPanel();
-        }}
-        className={cn(fieldCls, icon && "pl-9", inputClassName)}
-      />
-      {name && <input type="hidden" name={name} value={iso} />}
-      <button
-        type="button"
-        onClick={() => (open ? setOpen(false) : openPanel())}
-        disabled={disabled}
-        aria-label="Open calendar"
-        aria-expanded={open}
-        className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
-      >
-        <CalendarDays className="h-4 w-4" />
-      </button>
-      {open && (
-        <div className={cn("absolute left-0 z-[80] animate-in fade-in-0 zoom-in-95", up ? "bottom-full mb-1.5" : "top-full mt-1.5")}>
+    <Popover.Root
+      open={open}
+      onOpenChange={(o) => {
+        if (o) prepare();
+        setOpen(o);
+      }}
+    >
+      <Popover.Anchor asChild>
+        <div className={cn("relative", className)}>
+          {icon && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">{icon}</span>}
+          <input
+            id={id}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            disabled={disabled}
+            required={required}
+            aria-label={ariaLabel}
+            aria-invalid={invalid || undefined}
+            placeholder={placeholder}
+            value={text}
+            onChange={(e) => {
+              const masked = maskDate(e.target.value);
+              setText(masked);
+              const parsed = displayToIso(masked);
+              if (parsed && (!min || parsed >= min) && (!max || parsed <= max)) commit(parsed);
+              else if (masked === "") commit("");
+            }}
+            className={cn(fieldCls, icon && "pl-9", inputClassName)}
+          />
+          {name && <input type="hidden" name={name} value={iso} />}
+          <Popover.Trigger asChild>
+            <button
+              type="button"
+              disabled={disabled}
+              aria-label="Open calendar"
+              className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
+            >
+              <CalendarDays className="h-4 w-4" />
+            </button>
+          </Popover.Trigger>
+        </div>
+      </Popover.Anchor>
+      <Popover.Portal>
+        <Popover.Content {...CONTENT_PROPS}>
           <Panel
             view={view}
             setView={setView}
@@ -377,11 +368,7 @@ export function DatePicker({
             selected={selected}
             min={min}
             max={max}
-            onPickDay={(d) => {
-              commit(d);
-              setText(isoToDisplay(d));
-              setOpen(false);
-            }}
+            onPickDay={pick}
             todayLabel={todayLabel}
             clearLabel={clearLabel}
             onToday={() => {
@@ -391,9 +378,7 @@ export function DatePicker({
                 setView("days");
                 return;
               }
-              commit(t);
-              setText(isoToDisplay(t));
-              setOpen(false);
+              pick(t);
             }}
             onClear={() => {
               commit("");
@@ -401,9 +386,9 @@ export function DatePicker({
               setOpen(false);
             }}
           />
-        </div>
-      )}
-    </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 
@@ -430,9 +415,6 @@ export function MonthPicker({ id, name, value, defaultValue = "", onChange, disa
   const [view, setView] = React.useState<View>("months");
   const t0 = todayParts();
   const [cursor, setCursor] = React.useState(() => ({ y: valid ? Number(ym.slice(0, 4)) : t0.y, m: 0 }));
-  const wrap = React.useRef<HTMLDivElement>(null);
-  const up = usePlacement(wrap, open);
-  useOutside(wrap, open, () => setOpen(false));
   const commit = (next: string) => {
     if (!controlled) setInner(next);
     onChange?.(next);
@@ -442,28 +424,33 @@ export function MonthPicker({ id, name, value, defaultValue = "", onChange, disa
     : "";
 
   return (
-    <div ref={wrap} className={cn("relative", className)}>
-      <button
-        id={id}
-        type="button"
-        disabled={disabled}
-        aria-label={ariaLabel}
-        aria-expanded={open}
-        onClick={() => {
-          if (!open) {
-            setCursor({ y: valid ? Number(ym.slice(0, 4)) : t0.y, m: 0 });
-            setView("months");
-          }
-          setOpen((o) => !o);
-        }}
-        className={cn(fieldCls, "items-center text-left", !valid && "text-muted-foreground")}
-      >
-        <span className="truncate">{label || placeholder}</span>
-      </button>
-      <CalendarDays className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-      {name && <input type="hidden" name={name} value={valid ? ym : ""} />}
-      {open && (
-        <div className={cn("absolute left-0 z-[80] animate-in fade-in-0 zoom-in-95", up ? "bottom-full mb-1.5" : "top-full mt-1.5")}>
+    <Popover.Root
+      open={open}
+      onOpenChange={(o) => {
+        if (o) {
+          setCursor({ y: valid ? Number(ym.slice(0, 4)) : t0.y, m: 0 });
+          setView("months");
+        }
+        setOpen(o);
+      }}
+    >
+      <div className={cn("relative", className)}>
+        <Popover.Trigger asChild>
+          <button
+            id={id}
+            type="button"
+            disabled={disabled}
+            aria-label={ariaLabel}
+            className={cn(fieldCls, "items-center text-left", !valid && "text-muted-foreground")}
+          >
+            <span className="truncate">{label || placeholder}</span>
+          </button>
+        </Popover.Trigger>
+        <CalendarDays className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+        {name && <input type="hidden" name={name} value={valid ? ym : ""} />}
+      </div>
+      <Popover.Portal>
+        <Popover.Content {...CONTENT_PROPS}>
           <Panel
             view={view === "days" ? "months" : view}
             setView={(v) => setView(v === "days" ? "months" : v)}
@@ -487,8 +474,8 @@ export function MonthPicker({ id, name, value, defaultValue = "", onChange, disa
               setOpen(false);
             }}
           />
-        </div>
-      )}
-    </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
