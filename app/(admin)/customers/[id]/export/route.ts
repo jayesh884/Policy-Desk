@@ -4,8 +4,8 @@ import { customerPdf } from "@/lib/services/pdf-export";
 import { writeAudit } from "@/lib/services/audit";
 import type { SharePolicy } from "@/lib/services/share-text";
 
-/** Customer details + all policies as a PDF download. */
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+/** Customer details + all policies as a PDF download (?lang=en|hi|gu). */
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) return new NextResponse("Not found", { status: 404 });
   let ctx;
@@ -25,8 +25,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   ]);
   if (!c) return new NextResponse("Not found", { status: 404 });
 
-  const pdf = customerPdf(c, (policies ?? []) as SharePolicy[]);
-  await writeAudit(ctx, "customer.exported", "customer", id, { format: "pdf" });
+  const lang = new URL(req.url).searchParams.get("lang");
+  const pdf = customerPdf(c, (policies ?? []) as SharePolicy[], lang);
+  await writeAudit(ctx, "customer.exported", "customer", id, { format: "pdf", lang });
   const name = c.full_name.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "customer";
   return new NextResponse(Buffer.from(pdf), {
     headers: {

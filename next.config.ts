@@ -14,10 +14,15 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // The floating dev badge overlapped the mobile bottom navigation; build errors still show as an overlay.
   devIndicators: false,
-  serverExternalPackages: ["unpdf", "jspdf", "jspdf-autotable", "exceljs"],
+  serverExternalPackages: ["unpdf", "jspdf", "jspdf-autotable", "exceljs", "fontkit"],
   // The full backup embeds the schema migrations; ship them with that route on serverless hosts.
   outputFileTracingIncludes: {
     "/backup/download": ["./supabase/migrations/**/*.sql"],
+    // Hindi / Gujarati PDFs read the Noto fonts from disk.
+    "/customers/[id]/export": ["./lib/assets/fonts/*.ttf"],
+    "/customers/[id]/family-export": ["./lib/assets/fonts/*.ttf"],
+    "/policies/export": ["./lib/assets/fonts/*.ttf"],
+    "/portal/statement": ["./lib/assets/fonts/*.ttf"],
   },
   experimental: {
     serverActions: {

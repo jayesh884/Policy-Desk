@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, FileDown, MessageCircle } from "lucide-react";
+import { Check, Copy, MessageCircle } from "lucide-react";
+import { PdfLanguageMenu } from "@/components/pdf-language-menu";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { copyText } from "@/lib/utils/clipboard";
@@ -31,13 +32,7 @@ export function ShareActions({ text, whatsappHref, pdfHref }: { text: string; wh
           <MessageCircle className="text-emerald-600" /> WhatsApp
         </a>
       </Button>
-      {pdfHref && (
-        <Button variant="outline" asChild>
-          <a href={pdfHref} download>
-            <FileDown /> PDF
-          </a>
-        </Button>
-      )}
+      {pdfHref && <PdfLanguageMenu href={pdfHref} />}
     </>
   );
 }

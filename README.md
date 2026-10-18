@@ -22,7 +22,7 @@ secure read-only portal.
 | Customer portal | Policy number + date of birth → session limited to that customer's policies (only customers enabled in Portal Access; rate-limited) |
 | Portfolio site | Public home page `/` with services, experience, contact and Customer / Agent login (edit `lib/agent-profile.ts`) |
 | Benefits & maturity | Survival benefits and maturities by period, WhatsApp message, Excel export (current view, all dates, or only ticked rows) |
-| Exports | Customer PDF statement, copy/WhatsApp share, Policy Master Excel (every policy + customer field) & PDF (light theme) with current filters or only ticked rows, Benefits Excel, Dashboard Excel |
+| Exports | Every PDF asks for its language first (English / हिन्दी / ગુજરાતી; Hindi & Gujarati shaped with fontkit + Noto fonts in `lib/assets/fonts`, OFL). Customer PDF statement, family PDF (all members' policies in one file), copy/WhatsApp share, Policy Master Excel (every policy + customer field) & PDF (light theme) with current filters or only ticked rows, Benefits Excel, Dashboard Excel |
 | Mobile | Fixed bottom navigation (Home, Customers, Policies, Imports, More), safe-area padding, card layouts for tables, bottom-sheet dialogs |
 
 ## 2. Tech stack

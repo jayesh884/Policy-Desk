@@ -4,6 +4,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { customerPdf } from "@/lib/services/pdf-export";
 import { writeCustomerAudit } from "@/lib/services/audit";
 import type { SharePolicy } from "@/lib/services/share-text";
+import { getPortalLang } from "@/lib/i18n/server";
 
 /** The signed-in customer's own policy statement as a PDF (same design as the agent export). */
 export async function GET(req: Request) {
@@ -21,7 +22,9 @@ export async function GET(req: Request) {
   ]);
   if (!c) return new NextResponse("Not found", { status: 404 });
 
-  const pdf = customerPdf(c, (policies ?? []) as SharePolicy[]);
+  // In the language the customer picked on the portal.
+  const { lang } = await getPortalLang();
+  const pdf = customerPdf(c, (policies ?? []) as SharePolicy[], lang);
   await writeCustomerAudit(session.customerId, "portal.statement_downloaded", {});
   const name = c.full_name.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "policy-statement";
   return new NextResponse(Buffer.from(pdf), {

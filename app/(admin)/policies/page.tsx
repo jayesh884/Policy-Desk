@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileSpreadsheet, FileText, Plus, ScrollText } from "lucide-react";
+import { FileSpreadsheet, Plus, ScrollText } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/admin";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/primitives";
@@ -10,6 +10,7 @@ import { buildHref, pageParam, sanitizeSearch } from "@/lib/utils/search";
 import { PAYMENT_MODES } from "@/lib/utils/normalize";
 import { applyPolicyFilters, DATE_FIELDS, describePolicyFilters, matchesPolicyFilters, needsPostFilter, pickPolicyFilters, STATUS_FILTER } from "@/lib/services/policy-filters";
 import { SelectionBar } from "@/components/policies/policy-selection";
+import { PdfLanguageMenu } from "@/components/pdf-language-menu";
 
 export const metadata = { title: "Policy Master" };
 const PAGE_SIZE = 25;
@@ -64,11 +65,7 @@ export default async function PoliciesPage({
                 <FileSpreadsheet /> Export Excel
               </a>
             </Button>
-            <Button variant="outline" asChild>
-              <a href={`/policies/export?format=pdf${exportQuery ? `&${exportQuery}` : ""}`} download>
-                <FileText /> Export PDF
-              </a>
-            </Button>
+            <PdfLanguageMenu href={`/policies/export?format=pdf${exportQuery ? `&${exportQuery}` : ""}`} label="Export PDF" />
             <Button asChild>
               <Link href="/policies/new">
                 <Plus /> Add policy

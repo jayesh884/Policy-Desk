@@ -41,12 +41,12 @@ function ageOn(dob: string | null, today: string) {
 
 /**
  * Policy Master export.
- *  GET  ?format=xlsx|pdf&q=&mode=&fup=&agency=&linked=&sort=&status=&date=&from=&to=  → same rows as the page
+ *  GET  ?format=xlsx|pdf&lang=en|hi|gu&q=&mode=&fup=&agency=&linked=&sort=&status=&date=&from=&to=  → same rows as the page
  *  POST format=xlsx|pdf, ids=<comma separated>                                       → only the ticked policies
  */
 export async function GET(req: NextRequest) {
   const sp = Object.fromEntries(req.nextUrl.searchParams) as Record<string, string>;
-  return exportPolicies(sp.format, sp, null);
+  return exportPolicies(sp.format, sp, null, sp.lang);
 }
 
 export async function POST(req: NextRequest) {
@@ -58,10 +58,10 @@ export async function POST(req: NextRequest) {
     .split(",")
     .filter((id) => /^[0-9a-f-]{36}$/.test(id));
   if (!ids.length) return new NextResponse("Nothing selected", { status: 400 });
-  return exportPolicies(String(form.get("format") ?? "xlsx"), {}, ids.slice(0, 5000));
+  return exportPolicies(String(form.get("format") ?? "xlsx"), {}, ids.slice(0, 5000), String(form.get("lang") ?? "en"));
 }
 
-async function exportPolicies(formatParam: string | undefined, sp: Record<string, string>, ids: string[] | null) {
+async function exportPolicies(formatParam: string | undefined, sp: Record<string, string>, ids: string[] | null, lang?: string) {
   let ctx;
   try {
     ctx = await requireAdminAction();
@@ -100,7 +100,7 @@ async function exportPolicies(formatParam: string | undefined, sp: Record<string
   await writeAudit(ctx, "policies.exported", null, null, { format, rows: rows.length, filters: filterText, selected: !!ids });
 
   if (format === "pdf") {
-    const pdf = policiesPdf(rows, ids ? "Selected policies" : "Policy Master", filterText);
+    const pdf = policiesPdf(rows, ids ? "selected" : "master", filterText, lang);
     return new NextResponse(Buffer.from(pdf), {
       headers: {
         "Content-Type": "application/pdf",

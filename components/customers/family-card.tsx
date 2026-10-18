@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { FupBadge } from "@/components/policies/fup-badge";
 import { PolicyStatusBadge } from "@/components/policies/policy-status-badge";
 import { cn } from "@/lib/utils/cn";
+import { PdfLanguageMenu } from "@/components/pdf-language-menu";
 import { formatDate, formatINR } from "@/lib/utils/format";
 import type { StatusPolicy } from "@/lib/utils/policy-status";
 import {
@@ -100,6 +101,7 @@ export function FamilyCard({
           <Button size="sm" onClick={() => setOpen(true)}>
             <Plus /> Add family policies
           </Button>
+          {hasFamily && <PdfLanguageMenu href={`/customers/${customerId}/family-export`} label="Family PDF" size="sm" />}
         </div>
       </CardHeader>
 
