@@ -13,15 +13,16 @@ secure read-only portal.
 
 | Area | What it does |
 |---|---|
-| Dashboard | Customers, policies, dues this month / overdue, F.U.P. updates, imports awaiting approval, annualised premium, charts (F.U.P. by month, payment modes, commission trend) |
+| Dashboard | Customers, policies, dues this month / overdue, F.U.P. updates, imports awaiting approval, annualised premium, charts (F.U.P. by month, payment modes, commission trend). Date-range filter for every card and list; **Export Excel** writes the whole dashboard (cards, status tiles, charts as tables, complete lists) for the chosen period |
 | Customers | Search (name / mobile / policy no.), server-side pagination, create / edit, merge duplicate profiles, all policies per customer |
-| Policy Master | Filters (mode, F.U.P. status, agency code, unlinked), detail page with update history, due-list history and commission entries, manual correction with mandatory reason, link to customer |
+| Policy Master | Filters (status, mode, F.U.P., agency code, unlinked, date range on next due / D.O.C. / maturity), rows coloured by status (in force green, lapsed yellow, marked red), detail page with update history, due-list history and commission entries, manual correction with mandatory reason, link to customer. Mark a policy **Surrendered / FP cheque dishonour / Death claim / Closed** (one or many at once) |
 | Imports | Excel Master, Premium Due List PDF, Commission Bill PDF → staging → review (old vs new, conflicts) → atomic apply. CSV report, original file kept |
 | Upcoming Dues | Policies by F.U.P. with due date (F.U.P. month + D.O.C. day), arrears from latest due list |
 | History & audit | Field-level policy history (old → new, source import, user, reason) and audit log of admin + portal events |
 | Customer portal | Policy number + date of birth → session limited to that customer's policies (only customers enabled in Portal Access; rate-limited) |
 | Portfolio site | Public home page `/` with services, experience, contact and Customer / Agent login (edit `lib/agent-profile.ts`) |
-| Exports | Customer PDF statement, copy/WhatsApp share, Policy Master export to Excel & PDF with current filters |
+| Benefits & maturity | Survival benefits and maturities by period, WhatsApp message, Excel export (current view, all dates, or only ticked rows) |
+| Exports | Customer PDF statement, copy/WhatsApp share, Policy Master Excel (every policy + customer field) & PDF (light theme) with current filters or only ticked rows, Benefits Excel, Dashboard Excel |
 | Mobile | Fixed bottom navigation (Home, Customers, Policies, Imports, More), safe-area padding, card layouts for tables, bottom-sheet dialogs |
 
 ## 2. Tech stack
@@ -162,7 +163,69 @@ Upload limit is 4 MB per file (Vercel request limit is 4.5 MB). LIC PDFs and the
   delete from public.rate_limits where window_start < now() - interval '1 day';
   ```
 
-## 10. Scripts
+## 10. Moving to a new Supabase account (storage full / new project)
+
+Use this when the Supabase project is full (free plan: 500 MB database, 1 GB file storage — see Dashboard → Project
+Settings → Usage) or you want to move to another account. Nothing is lost if you follow the steps in order.
+
+> First check if you can simply free space or upgrade: audit logs already delete themselves after 15 days, and old
+> uploaded import files can be deleted from Storage → `imports`. Upgrading the same project to Pro needs no migration.
+
+**Step 1 — Freeze changes.** Don't import files or edit data on the old project until the move is finished
+(anything changed after the backup is not in it).
+
+**Step 2 — Download the backup.** Sign in → **Backup** (sidebar) → **Download full backup**. You get
+`policy-desk-backup-full-YYYY-MM-DD.sql` containing:
+- the complete schema (every file in `supabase/migrations`, in order — tables, RLS, functions, the audit-log cron job),
+- all data (customers, policies, families, history, imports, due-list and commission rows, reminders, survival benefits,
+  marked statuses, audit log),
+- the agent login accounts (so your username and password keep working).
+
+Also download **Data only** as a second copy. Keep both files private (they hold customer data and password hashes).
+Not included: uploaded original files in Storage (optional, see step 6) and short-lived sessions / rate limits.
+
+**Step 3 — Create the new project.** supabase.com → New project (region Mumbai `ap-south-1`), choose and save a strong
+database password. Wait until it is ready.
+
+**Step 4 — Restore.** Pick one:
+- *Small file (a few MB):* Dashboard → SQL Editor → New query → paste the whole file → **Run**.
+- *Any size (recommended):* install PostgreSQL client tools (`psql`), copy the connection string from
+  Project Settings → Database → Connection string → URI, then run:
+  ```bash
+  psql "postgresql://postgres:<DB-PASSWORD>@db.<new-project-ref>.supabase.co:5432/postgres" -v ON_ERROR_STOP=1 -f policy-desk-backup-full-YYYY-MM-DD.sql
+  ```
+The file runs as **one transaction**: if anything fails, nothing is written — fix the cause and run it again.
+It is also safe to run twice (rows that already exist are skipped).
+
+**Step 5 — Check the numbers.** In the new project's SQL Editor run the query below and compare with the old project
+(the Backup page also lists the row count of every table):
+```sql
+select 'customers' t, count(*) from public.customers union all
+select 'policies', count(*) from public.policies union all
+select 'policy_update_history', count(*) from public.policy_update_history union all
+select 'survival_benefits', count(*) from public.survival_benefits union all
+select 'commission_entries', count(*) from public.commission_entries union all
+select 'premium_reminders', count(*) from public.premium_reminders;
+```
+
+**Step 6 — (Optional) copy uploaded files.** Old project → Storage → `imports` → download the folders you want to
+keep → new project → Storage → `imports` (the bucket is created by the restore) → upload with the same folder names.
+The app works without them; they are only the original PDFs/Excels for traceability.
+
+**Step 7 — Point the app at the new project.** New project → Project Settings → API, copy the URL, the publishable
+(anon) key and the secret (service role) key, and replace them in:
+- `.env.local` on your computer: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (or
+  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`), `SUPABASE_SERVICE_ROLE_KEY`;
+- Vercel → Project → Settings → Environment Variables (same three) → **Redeploy**.
+
+**Step 8 — Settings on the new project.** Authentication → Providers → Email: turn off "Allow new users to sign up";
+Authentication → URL Configuration: set the Site URL to your website; Database → Extensions: `pg_cron` should be on
+(the restore enables it for the 15-day audit-log cleanup).
+
+**Step 9 — Test.** Agent login, Dashboard numbers, open a few policies, customer portal login (policy number + DOB),
+an Excel export. Then keep the **old project untouched for at least a week** before deleting it.
+
+## 11. Scripts
 
 ```bash
 npm run dev         # development server

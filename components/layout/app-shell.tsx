@@ -179,13 +179,13 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
                         title={item.label}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "group relative flex h-9 items-center justify-center gap-3 rounded-lg px-3 text-[13.5px] font-medium transition-colors duration-100",
+                          "group relative flex h-9 items-center justify-center gap-3 rounded-lg px-3 text-[13.5px] font-medium transition-[background-color,color,transform] duration-150",
                           wide("lg:justify-start"),
-                          active ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+                          active ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 lg:hover:translate-x-0.5",
                         )}
                       >
                         <item.icon
-                          className={cn("h-[18px] w-[18px] shrink-0", active ? "text-indigo-600" : "text-slate-400 group-hover:text-slate-600")}
+                          className={cn("h-[18px] w-[18px] shrink-0 transition-[color,transform] duration-150 group-hover:scale-110", active ? "text-indigo-600" : "text-slate-400 group-hover:text-indigo-500")}
                         />
                         <span className={cn("hidden truncate", wide("lg:inline"))}>{item.label}</span>
                         {active && <span className={cn("ml-auto hidden h-1.5 w-1.5 rounded-full bg-indigo-500", wide("lg:block"))} />}

@@ -21,7 +21,7 @@ import { formatDate, formatDateTime, formatINR, formatMonth } from "@/lib/utils/
 import { dueDateFromFup } from "@/lib/utils/normalize";
 import { reminderText, whatsappLink } from "@/lib/services/share-text";
 import { updateCustomerAction } from "@/app/(admin)/customers/actions";
-import { markReminderSentAction } from "@/app/(admin)/reminders/actions";
+import { markReminderSentAction, undoLastReminderAction } from "@/app/(admin)/reminders/actions";
 
 export interface ReminderRow {
   id: string;
@@ -119,6 +119,25 @@ export function RemindersList({ rows, currentMonth, round }: { rows: ReminderRow
       if (!res.ok) toast.error(`Could not save "sent" status: ${res.error}`);
       else router.refresh(); // update the counters at the top
     });
+  };
+
+  // Number corrected (old one was wrong / not on WhatsApp): the send to the old number for this
+  // round no longer counts, so "Send on WhatsApp" is enabled again for every policy of that customer.
+  const reopenAfterNumberChange = async (customerId: string) => {
+    const affected = rows.filter((r) => r.customer?.id === customerId && r.first_unpaid_premium && countOf(r) > 0 && isDone(r));
+    if (!affected.length) return;
+    setSentNow((s) => {
+      const next = { ...s };
+      for (const r of affected) delete next[r.id];
+      return next;
+    });
+    const res = await undoLastReminderAction(affected.map((r) => ({ policyId: r.id, fup: r.first_unpaid_premium! })));
+    if (!res.ok) {
+      toast.error(`Could not reopen the reminder: ${res.error}`);
+      return;
+    }
+    toast.success("Mobile changed — the reminder to the old number is undone. Send it again on WhatsApp.");
+    router.refresh();
   };
 
   return (
@@ -246,7 +265,7 @@ export function RemindersList({ rows, currentMonth, round }: { rows: ReminderRow
           setEditId(r.id);
         }}
       />
-      <EditCustomerDialog row={editing} onClose={() => setEditId(null)} />
+      <EditCustomerDialog row={editing} onClose={() => setEditId(null)} onMobileChanged={reopenAfterNumberChange} />
     </>
   );
 }
@@ -393,7 +412,15 @@ function DetailsDialog({
   );
 }
 
-function EditCustomerDialog({ row, onClose }: { row: ReminderRow | null; onClose: () => void }) {
+function EditCustomerDialog({
+  row,
+  onClose,
+  onMobileChanged,
+}: {
+  row: ReminderRow | null;
+  onClose: () => void;
+  onMobileChanged: (customerId: string) => void;
+}) {
   const router = useRouter();
   const [saving, start] = useTransition();
   const c = row?.customer ?? null;
@@ -418,7 +445,10 @@ function EditCustomerDialog({ row, onClose }: { row: ReminderRow | null; onClose
       }
       toast.success("Customer details saved");
       onClose();
-      router.refresh();
+      const before = (c.mobile_number ?? "").replace(/\D/g, "");
+      const after = input.mobile_number.replace(/\D/g, "");
+      if (after && after !== before) onMobileChanged(c.id);
+      else router.refresh();
     });
   };
 

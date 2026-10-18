@@ -1,36 +1,22 @@
 import Link from "next/link";
-import { Gift, MessageCircle, PartyPopper } from "lucide-react";
+import { FileSpreadsheet, Gift, MessageCircle, PartyPopper } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/admin";
 import { Badge, Card } from "@/components/ui/primitives";
 import { EmptyState, PageHeader, Pagination } from "@/components/ui/misc";
 import { FilterBar } from "@/components/filter-bar";
 import { CopyButton } from "@/components/copy-button";
-import { loadBenefits } from "@/lib/services/benefits";
+import { BENEFIT_PERIODS, benefitKey, loadBenefitList } from "@/lib/services/benefits";
+import { Button } from "@/components/ui/button";
+import { BenefitPageTick, BenefitSelectionBar, BenefitTick } from "@/components/benefits/benefit-selection";
 import { benefitText, whatsappLink } from "@/lib/services/share-text";
 import { planName } from "@/lib/lic-plans";
 import { todayIst } from "@/lib/utils/policy-status";
 import { formatDate, formatINR } from "@/lib/utils/format";
-import { buildHref, pageParam, sanitizeSearch } from "@/lib/utils/search";
+import { buildHref, pageParam } from "@/lib/utils/search";
 import { cn } from "@/lib/utils/cn";
 
 export const metadata = { title: "Benefits" };
 const PAGE_SIZE = 50;
-
-const PERIODS: Record<string, { label: string; back: number; ahead: number }> = {
-  "365": { label: "Next 12 months", back: 0, ahead: 365 },
-  "30": { label: "Next 30 days", back: 0, ahead: 30 },
-  "90": { label: "Next 3 months", back: 0, ahead: 90 },
-  "180": { label: "Next 6 months", back: 0, ahead: 180 },
-  "1825": { label: "Next 5 years", back: 0, ahead: 1825 },
-  past90: { label: "Received in the last 3 months", back: 90, ahead: -1 },
-  past365: { label: "Received in the last 12 months", back: 365, ahead: -1 },
-};
-
-function shift(iso: string, days: number): string {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
 
 export default async function BenefitsPage({
   searchParams,
@@ -40,16 +26,9 @@ export default async function BenefitsPage({
   const sp = await searchParams;
   const { supabase } = await requireAdmin();
   const today = todayIst();
-  const periodKey = PERIODS[sp.period ?? ""] ? sp.period! : "365";
-  const period = PERIODS[periodKey];
-  const kinds = sp.type === "sb" ? (["sb"] as const) : sp.type === "maturity" ? (["maturity"] as const) : (["sb", "maturity"] as const);
-  const q = sanitizeSearch(sp.q).toLowerCase();
   const page = pageParam(sp.page);
-
-  const all = await loadBenefits(supabase, { from: shift(today, -period.back), to: shift(today, period.ahead), kinds: [...kinds] });
-  const filtered = q
-    ? all.filter((r) => r.policy_number.includes(q) || r.policyholder_name.toLowerCase().includes(q) || (r.customer_name ?? "").toLowerCase().includes(q))
-    : all;
+  const { rows: filtered } = await loadBenefitList(supabase, sp, today);
+  const exportQuery = buildHref("", { type: sp.type, period: sp.period, q: sp.q }).replace(/^\?/, "");
   const rows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const sum = (k: "sb" | "maturity") => filtered.filter((r) => r.kind === k).reduce((a, r) => a + (r.amount ?? 0), 0);
   const cnt = (k: "sb" | "maturity") => filtered.filter((r) => r.kind === k).length;
@@ -59,6 +38,20 @@ export default async function BenefitsPage({
       <PageHeader
         title="Survival benefits & maturities"
         description="Money coming to your customers — survival-benefit installments and policy maturities, from the agent app (LIC data)."
+        actions={
+          <>
+            <Button variant="outline" asChild>
+              <a href={`/benefits/export${exportQuery ? `?${exportQuery}` : ""}`} download>
+                <FileSpreadsheet /> Export Excel (this view)
+              </a>
+            </Button>
+            <Button variant="outline" asChild>
+              <a href="/benefits/export?period=all" download>
+                <FileSpreadsheet /> Export all
+              </a>
+            </Button>
+          </>
+        }
       />
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -87,8 +80,8 @@ export default async function BenefitsPage({
             { name: "type", label: "Survival benefits + maturities", options: [{ value: "sb", label: "Survival benefits only" }, { value: "maturity", label: "Maturities only" }] },
             {
               name: "period",
-              label: PERIODS["365"].label,
-              options: Object.entries(PERIODS)
+              label: BENEFIT_PERIODS["365"].label,
+              options: Object.entries(BENEFIT_PERIODS)
                 .filter(([k]) => k !== "365")
                 .map(([value, p]) => ({ value, label: p.label })),
             },
@@ -96,13 +89,19 @@ export default async function BenefitsPage({
         />
         {rows.length ? (
           <>
+            <div className="border-t bg-slate-50/60 px-4 py-2 md:px-5">
+              <BenefitPageTick items={rows.map((r) => ({ k: benefitKey(r), n: r.policy_number, h: r.customer_name ?? r.policyholder_name }))} />
+            </div>
             <ul className="divide-y border-t">
               {rows.map((r) => {
                 const days = Math.round((Date.parse(r.date) - Date.parse(today)) / 86400000);
                 const name = r.customer_name ?? r.policyholder_name;
                 const plan = planName(r);
                 return (
-                  <li key={`${r.kind}-${r.policy_id}-${r.installment_no ?? "m"}`} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center md:px-5">
+                  <li key={benefitKey(r)} className="flex flex-col gap-3 px-4 py-3 transition-colors hover:bg-slate-50/80 sm:flex-row sm:items-center md:px-5">
+                    <span className="hidden sm:block">
+                      <BenefitTick item={{ k: benefitKey(r), n: r.policy_number, h: name }} />
+                    </span>
                     <span
                       className={cn(
                         "flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl text-center leading-none",
@@ -116,6 +115,9 @@ export default async function BenefitsPage({
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-center gap-2">
+                        <span className="sm:hidden">
+                          <BenefitTick item={{ k: benefitKey(r), n: r.policy_number, h: name }} />
+                        </span>
                         {r.customer_id ? (
                           <Link href={`/customers/${r.customer_id}`} className="font-semibold text-slate-900 hover:underline">
                             {name}
@@ -165,6 +167,7 @@ export default async function BenefitsPage({
           <EmptyState icon={Gift} title="Nothing in this period" description="Try a longer period or another type." className="border-t" />
         )}
       </Card>
+      <BenefitSelectionBar />
     </>
   );
 }

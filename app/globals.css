@@ -175,6 +175,33 @@
       animation: none;
     }
   }
+  /*
+   * App-wide hover feedback (pointer devices only, so phones never get "stuck" hover states):
+   * list rows and table rows tint smoothly, row links nudge their chevron, tabs lift.
+   */
+  @media (hover: hover) and (pointer: fine) {
+    ul.divide-y > li > a,
+    ul.divide-y > li,
+    tbody > tr {
+      transition: background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    ul.divide-y > li > a:hover svg.lucide-chevron-right,
+    tbody > tr:hover svg.lucide-chevron-right {
+      transform: translateX(2px);
+      color: hsl(243 75% 59%);
+    }
+    svg.lucide-chevron-right {
+      transition: transform 0.15s ease, color 0.15s ease;
+    }
+    [role="tab"],
+    [role="radio"],
+    [role="checkbox"] {
+      transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+    }
+    [role="tab"]:hover:not([aria-selected="true"]) {
+      transform: translateY(-1px);
+    }
+  }
   .animate-slide-up {
     animation: slide-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
   }

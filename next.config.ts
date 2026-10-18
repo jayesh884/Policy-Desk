@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // The floating dev badge overlapped the mobile bottom navigation; build errors still show as an overlay.
   devIndicators: false,
-  serverExternalPackages: ["unpdf", "jspdf", "jspdf-autotable"],
+  serverExternalPackages: ["unpdf", "jspdf", "jspdf-autotable", "exceljs"],
   // The full backup embeds the schema migrations; ship them with that route on serverless hosts.
   outputFileTracingIncludes: {
     "/backup/download": ["./supabase/migrations/**/*.sql"],

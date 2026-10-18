@@ -27,111 +27,25 @@ import { displayFieldValue } from "@/lib/utils/display";
 import { FupBadge } from "@/components/policies/fup-badge";
 import { BirthdaysCard, type Birthday } from "@/components/dashboard/birthdays-card";
 import { RevertFupButton } from "@/components/policies/revert-fup-button";
-import { STATUS_COLUMNS } from "@/lib/services/policy-filters";
-import { policyStatus, statusText, STATUS_TONE, type PolicyStatus, type PolicyStatusCode, type StatusPolicy } from "@/lib/utils/policy-status";
+import { statusText, STATUS_TONE, type PolicyStatus, type PolicyStatusCode } from "@/lib/utils/policy-status";
 import { cn } from "@/lib/utils/cn";
-import { loadBenefits } from "@/lib/services/benefits";
-import { todayIst } from "@/lib/utils/policy-status";
 import { Suspense } from "react";
 import { DashboardRangeFilter } from "@/components/dashboard/range-filter";
-import { parseRange, rangeStats } from "@/lib/services/dashboard-range";
-import { dueDateFromFup } from "@/lib/utils/normalize";
+import { parseRange } from "@/lib/services/dashboard-range";
+import { loadDashboard } from "@/lib/services/dashboard-data";
 
 export const metadata = { title: "Dashboard" };
 
-interface Stats {
-  total_customers: number;
-  total_policies: number;
-  unlinked_policies: number;
-  overdue_policies: number;
-  due_this_month: number;
-  due_next_month: number;
-  fup_updates_30d: number;
-  imports_awaiting: number;
-  unmatched_staged: number;
-  annualized_premium: number;
-  mode_breakdown: { mode: string; count: number }[];
-  fup_by_month: { month: string; count: number }[];
-  commission_by_month: { month: string; premium: number; commission: number }[];
-}
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
   const { supabase, fullName } = await requireAdmin();
-  const month = currentMonthIso();
-  const range = parseRange(await searchParams);
-  const rangeEnd = range ? new Date(Date.parse(`${range.to}T00:00:00Z`) + 86400000).toISOString().slice(0, 10) : null;
-  const periodLabel = range ? `${formatDate(range.from)} – ${formatDate(range.to)}` : null;
-
-  const [statsRes, duesRes, importsRes, historyRes, customersRes, requestsRes, birthdaysRes] = await Promise.all([
-    supabase.rpc("dashboard_stats"),
-    supabase
-      .from("policies")
-      .select("id, policy_number, policyholder_name, first_unpaid_premium, payment_mode, premium_amount, date_of_commencement")
-      .gte("first_unpaid_premium", range ? `${range.from.slice(0, 7)}-01` : month)
-      .lte("first_unpaid_premium", range ? `${range.to.slice(0, 7)}-01` : addMonths(month, 1))
-      .or(`maturity_date.is.null,maturity_date.gt.${todayIst()}`)
-      .is("manual_status", null)
-      .order("first_unpaid_premium", { ascending: true })
-      .limit(range ? 400 : 8),
-    supabase
-      .from("import_batches")
-      .select("id, import_type, original_filename, status, uploaded_at, total_records, reporting_period")
-      .gte("uploaded_at", range?.from ?? "1900-01-01")
-      .lt("uploaded_at", rangeEnd ?? "2999-01-01")
-      .order("uploaded_at", { ascending: false })
-      .limit(5),
-    supabase
-      .from("policy_update_history")
-      .select("id, previous_value, new_value, updated_at, policy_id, policies(policy_number, policyholder_name)")
-      .eq("field_name", "policy.first_unpaid_premium")
-      .gte("updated_at", range?.from ?? "1900-01-01")
-      .lt("updated_at", rangeEnd ?? "2999-01-01")
-      .order("updated_at", { ascending: false })
-      .limit(6),
-    supabase.from("customers").select("id, full_name, updated_at").order("updated_at", { ascending: false }).limit(5),
-    supabase
-      .from("fup_update_requests")
-      .select("id, status, from_fup, to_fup, created_at, payment_date, policies(id, policy_number, first_unpaid_premium), customers(id, full_name)")
-      .in("status", ["APPLIED", "PENDING"])
-      .gte("created_at", range?.from ?? new Date(Date.now() - 30 * 86400000).toISOString())
-      .lt("created_at", rangeEnd ?? "2999-01-01")
-      .order("created_at", { ascending: false })
-      .limit(8),
-    supabase.rpc("upcoming_birthdays", { p_days: 30 }),
-  ]);
-  const selfUpdates = requestsRes.data ?? [];
-  // With a period: only premiums whose due date (F.U.P. month + D.O.C. day) falls inside it.
-  const dueList = range
-    ? (duesRes.data ?? [])
-        .filter((p) => {
-          const d = dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement);
-          return !!d && d >= range.from && d <= range.to;
-        })
-        .slice(0, 8)
-    : duesRes.data ?? [];
-
-  const ranged = range ? await rangeStats(supabase, range) : null;
-
-  // LIC-rule status of every policy (computed, not stored).
-  const statusCounts: Record<string, number> = ranged ? ranged.statusCounts : {};
-  for (let from = 0; !ranged; from += 1000) {
-    const { data: page } = await supabase.from("policies").select(STATUS_COLUMNS).range(from, from + 999);
-    for (const p of (page ?? []) as unknown as StatusPolicy[]) {
-      const code = policyStatus(p).code;
-      statusCounts[code] = (statusCounts[code] ?? 0) + 1;
-    }
-    if (!page || page.length < 1000) break;
-  }
-  const attention = (statusCounts.GRACE ?? 0) + (statusCounts.LAPSED ?? 0) + (statusCounts.PAID_UP ?? 0);
-
-  const today = todayIst();
-  const yearAhead = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`;
-  const benefits = await loadBenefits(supabase, { from: range?.from ?? today, to: range?.to ?? yearAhead, kinds: ["sb", "maturity"] });
-  const benefitWhen = periodLabel ? `in ${periodLabel}` : "in the next 12 months";
-  const upcomingSb = benefits.filter((b) => b.kind === "sb");
-  const upcomingMat = benefits.filter((b) => b.kind === "maturity");
-
-  const s = (ranged ? ranged.stats : statsRes.data ?? null) as Stats | null;
+  const sp = await searchParams;
+  const range = parseRange(sp);
+  const d = await loadDashboard(supabase, range);
+  const { month, periodLabel, statusCounts, attention, dueList, selfUpdates, benefitWhen, upcomingSb, upcomingMat } = d;
+  const s = d.stats;
+  const ranged = range && d.commissionTotal !== null ? { commissionTotal: d.commissionTotal, stats: s! } : null;
+  const exportHref = `/dashboard/export${range ? `?from=${range.from}&to=${range.to}` : ""}`;
   const firstName = fullName.split(" ")[0];
 
   return (
@@ -145,6 +59,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <Link href="/">
                 <Home /> Back to home
               </Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <a href={exportHref} download>
+                <FileSpreadsheet /> Export Excel{range ? " (period)" : ""}
+              </a>
             </Button>
             <Button variant="outline" asChild>
               <Link href="/customers/new">
@@ -164,9 +83,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <DashboardRangeFilter />
       </Suspense>
 
-      {statsRes.error && (
+      {d.statsError && (
         <Card className="mb-6 border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          Could not load statistics: {statsRes.error.message}. Check that the database migration has been applied.
+          Could not load statistics: {d.statsError.message}. Check that the database migration has been applied.
         </Card>
       )}
 
@@ -402,7 +321,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             </CardContent>
           </Card>
         ))}
-        <BirthdaysCard birthdays={(birthdaysRes.data ?? []) as Birthday[]} />
+        <BirthdaysCard birthdays={d.birthdays as Birthday[]} />
         <Card>
           <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
             <div>
@@ -447,9 +366,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             </Button>
           </CardHeader>
           <CardContent className="px-0 pb-2 md:px-0">
-            {importsRes.data?.length ? (
+            {d.imports.length ? (
               <ul className="divide-y">
-                {importsRes.data.map((b) => (
+                {d.imports.map((b) => (
                   <li key={b.id}>
                     <Link href={`/imports/${b.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/50 md:px-5">
                       <div className="min-w-0 flex-1">
@@ -489,9 +408,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             </Button>
           </CardHeader>
           <CardContent className="px-0 pb-2 md:px-0">
-            {historyRes.data?.length ? (
+            {d.history.length ? (
               <ul className="divide-y">
-                {historyRes.data.map((h) => {
+                {d.history.map((h) => {
                   const pol = h.policies as unknown as { policy_number: string; policyholder_name: string } | null;
                   return (
                     <li key={h.id}>
@@ -534,9 +453,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <CardTitle>Recently updated customers</CardTitle>
         </CardHeader>
         <CardContent className="px-0 pb-2 md:px-0">
-          {customersRes.data?.length ? (
+          {d.customers.length ? (
             <ul className="divide-y">
-              {customersRes.data.map((c) => (
+              {d.customers.map((c) => (
                 <li key={c.id}>
                   <Link href={`/customers/${c.id}`} className="flex items-center justify-between px-4 py-2.5 text-sm hover:bg-muted/50 md:px-5">
                     <span className="font-medium">{c.full_name}</span>

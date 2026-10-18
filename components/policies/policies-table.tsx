@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Check, ChevronRight, Flag, Link2Off, Minus } from "lucide-react";
+import { ChevronRight, Flag, Link2Off } from "lucide-react";
 import { DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/primitives";
 import { FupBadge } from "./fup-badge";
@@ -14,6 +14,7 @@ import { PolicyStatusBadge } from "./policy-status-badge";
 import { planName } from "@/lib/lic-plans";
 import { cn } from "@/lib/utils/cn";
 import { selection, useSelection } from "./policy-selection";
+import { Tick } from "@/components/selection";
 import { policyStatus } from "@/lib/utils/policy-status";
 
 /** Whole-row tint by status: marked (surrender / FP / death / closed) red, in force green, lapsed yellow. */
@@ -42,32 +43,6 @@ export interface PolicyRow {
   maturity_date: string | null;
   policy_status: string | null;
   manual_status: string | null;
-}
-
-function Tick({ state, onChange, label }: { state: boolean | "some"; onChange: (on: boolean) => void; label: string }) {
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={state === "some" ? "mixed" : state}
-      aria-label={label}
-      onClick={(e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        onChange(state !== true);
-      }}
-      className="-m-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg hover:bg-indigo-50"
-    >
-      <span
-        className={cn(
-          "flex h-[18px] w-[18px] items-center justify-center rounded-[5px] border-2 transition-colors",
-          state ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-white",
-        )}
-      >
-        {state === true ? <Check className="h-3 w-3" strokeWidth={3.5} /> : state === "some" ? <Minus className="h-3 w-3" strokeWidth={3.5} /> : null}
-      </span>
-    </button>
-  );
 }
 
 const entry = (p: PolicyRow) => ({ id: p.id, e: { n: p.policy_number, h: p.policyholder_name } });

@@ -89,3 +89,64 @@ export async function loadBenefits(
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.policyholder_name.localeCompare(b.policyholder_name));
 }
+
+/** Period filter shared by the Benefits page and its Excel export. */
+export const BENEFIT_PERIODS: Record<string, { label: string; back: number; ahead: number }> = {
+  "365": { label: "Next 12 months", back: 0, ahead: 365 },
+  "30": { label: "Next 30 days", back: 0, ahead: 30 },
+  "90": { label: "Next 3 months", back: 0, ahead: 90 },
+  "180": { label: "Next 6 months", back: 0, ahead: 180 },
+  "1825": { label: "Next 5 years", back: 0, ahead: 1825 },
+  past90: { label: "Received in the last 3 months", back: 90, ahead: -1 },
+  past365: { label: "Received in the last 12 months", back: 365, ahead: -1 },
+  all: { label: "All dates (past + future)", back: 365 * 100, ahead: 365 * 100 },
+};
+
+function shiftDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Stable id of one benefit row (used for ticking rows). */
+export const benefitKey = (r: Pick<BenefitRow, "kind" | "policy_id" | "installment_no">) => `${r.kind}:${r.policy_id}:${r.installment_no ?? "m"}`;
+
+/** Benefits matching the page filters (?type=&period=&q=). */
+export async function loadBenefitList(supabase: AnyClient, sp: { type?: string; period?: string; q?: string }, today: string) {
+  const periodKey = BENEFIT_PERIODS[sp.period ?? ""] ? sp.period! : "365";
+  const period = BENEFIT_PERIODS[periodKey];
+  const kinds: ("sb" | "maturity")[] = sp.type === "sb" ? ["sb"] : sp.type === "maturity" ? ["maturity"] : ["sb", "maturity"];
+  const q = (sp.q ?? "").trim().toLowerCase().slice(0, 80);
+  const all = await loadBenefits(supabase, { from: shiftDays(today, -period.back), to: shiftDays(today, period.ahead), kinds });
+  const rows = q
+    ? all.filter((r) => r.policy_number.includes(q) || r.policyholder_name.toLowerCase().includes(q) || (r.customer_name ?? "").toLowerCase().includes(q))
+    : all;
+  const label = [kinds.length === 2 ? "Survival benefits + maturities" : kinds[0] === "sb" ? "Survival benefits" : "Maturities", period.label, q ? `search “${q}”` : ""]
+    .filter(Boolean)
+    .join(" · ");
+  return { rows, periodKey, label };
+}
+
+/** Exactly the ticked rows (keys from benefitKey), whatever the current filters. */
+export async function loadBenefitsByKeys(supabase: AnyClient, keys: string[]): Promise<BenefitRow[]> {
+  const want = new Set(keys);
+  const ids = [...new Set(keys.map((k) => k.split(":")[1]).filter((id) => /^[0-9a-f-]{36}$/.test(id ?? "")))];
+  const out: BenefitRow[] = [];
+  for (let i = 0; i < ids.length; i += 150) {
+    const part = ids.slice(i, i + 150);
+    const [{ data: sb }, { data: mat }] = await Promise.all([
+      supabase.from("survival_benefits").select(`installment_no, due_date, amount, policies(${POLICY_COLS})`).in("policy_id", part),
+      supabase.from("policies").select(`${POLICY_COLS}, maturity_date, maturity_amount`).in("id", part).not("maturity_date", "is", null),
+    ]);
+    for (const r of sb ?? []) {
+      const p = r.policies as unknown as Pol | null;
+      if (!p) continue;
+      out.push({ kind: "sb", date: r.due_date as string, amount: Number(r.amount), installment_no: r.installment_no as number, ...fromPolicy(p) });
+    }
+    for (const p of (mat ?? []) as unknown as Pol[]) {
+      const amt = p.maturity_amount === null || p.maturity_amount === undefined ? null : Number(p.maturity_amount);
+      out.push({ kind: "maturity", date: p.maturity_date!, amount: amt && amt > 0 ? amt : null, installment_no: null, ...fromPolicy(p) });
+    }
+  }
+  return out.filter((r) => want.has(benefitKey(r))).sort((a, b) => a.date.localeCompare(b.date) || a.policyholder_name.localeCompare(b.policyholder_name));
+}
