@@ -28,10 +28,12 @@ type Pol = {
   plan_number: string | null;
   maturity_date?: string | null;
   maturity_amount?: number | null;
+  manual_status?: string | null;
   customers: { id: string; full_name: string; mobile_number: string | null } | null;
 };
 
-const POLICY_COLS = "id, policy_number, policyholder_name, plan_term_premium_term, plan_number, customers(id, full_name, mobile_number)";
+// Surrendered / death claim / closed policies (marked by the agent) pay no further benefits here.
+const POLICY_COLS = "id, policy_number, policyholder_name, plan_term_premium_term, plan_number, manual_status, customers(id, full_name, mobile_number)";
 
 function fromPolicy(p: Pol) {
   return {
@@ -62,7 +64,7 @@ export async function loadBenefits(
         .range(start, start + 999);
       for (const r of data ?? []) {
         const p = r.policies as unknown as Pol | null;
-        if (!p) continue;
+        if (!p || p.manual_status) continue;
         out.push({ kind: "sb", date: r.due_date as string, amount: Number(r.amount), installment_no: r.installment_no as number, ...fromPolicy(p) });
       }
       if (!data || data.length < 1000) break;
@@ -75,6 +77,7 @@ export async function loadBenefits(
         .select(`${POLICY_COLS}, maturity_date, maturity_amount`)
         .gte("maturity_date", opts.from)
         .lte("maturity_date", opts.to)
+        .is("manual_status", null)
         .order("maturity_date")
         .range(start, start + 999);
       for (const p of (data ?? []) as unknown as Pol[]) {

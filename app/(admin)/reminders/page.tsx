@@ -54,12 +54,13 @@ export default async function RemindersPage({
   let query = supabase
     .from("policies")
     .select(
-      "id, policy_number, agency_code, policyholder_name, plan_term_premium_term, sum_assured, premium_amount, payment_mode, premium_paying_term, date_of_commencement, maturity_date, first_unpaid_premium, policy_status, due_list_month, due_list_installments, due_list_total_premium, customers(id, full_name, date_of_birth, mobile_number, email, address, is_active)",
+      "id, policy_number, agency_code, policyholder_name, plan_term_premium_term, sum_assured, premium_amount, payment_mode, premium_paying_term, date_of_commencement, maturity_date, first_unpaid_premium, policy_status, manual_status, due_list_month, due_list_installments, due_list_total_premium, customers(id, full_name, date_of_birth, mobile_number, email, address, is_active)",
     )
     .gte("first_unpaid_premium", byDate ? `${dateFrom!.slice(0, 7)}-01` : addMonths(month, range.from))
     .lte("first_unpaid_premium", byDate ? `${dateTo!.slice(0, 7)}-01` : addMonths(month, range.to))
     // Matured policies have no premium left to remind about.
     .or(`maturity_date.is.null,maturity_date.gt.${todayIst()}`)
+    .is("manual_status", null)
     .order("first_unpaid_premium", { ascending: true })
     .order("date_of_commencement", { ascending: true })
     .limit(2000);

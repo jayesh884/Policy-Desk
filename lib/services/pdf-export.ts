@@ -7,7 +7,7 @@ import { dueDateFromFup } from "@/lib/utils/normalize";
 import type { ShareCustomer, SharePolicy } from "./share-text";
 import { PDF_ILLUSTRATION } from "@/lib/assets/pdf-illustration";
 import { planName } from "@/lib/lic-plans";
-import { policyStatus, statusText, todayIst, type PolicyStatusCode } from "@/lib/utils/policy-status";
+import { MANUAL_STATUSES, policyStatus, statusText, todayIst, type PolicyStatusCode } from "@/lib/utils/policy-status";
 
 /*
  * Branded PDF documents. Built-in PDF fonts have no ₹ glyph, so amounts use "Rs.".
@@ -43,6 +43,10 @@ const STATUS_RGB: Record<PolicyStatusCode, RGB> = {
   FULLY_PAID: [15, 118, 110],
   MATURED: [109, 40, 217],
   UNKNOWN: SLATE,
+  SURRENDERED: [185, 28, 28],
+  FP_CHEQUE_DISHONOUR: [185, 28, 28],
+  DEATH_CLAIM: [185, 28, 28],
+  MARKED_CLOSED: [185, 28, 28],
 };
 /** LIC-rule status (In force / Grace / Lapsed / Paid-up / Fully paid / Matured). */
 function statusOf(p: SharePolicy): Status {
@@ -54,15 +58,17 @@ const planText = (p: SharePolicy) => {
   return `${p.plan_term_premium_term ?? "-"}${name ? ` (${name})` : ""}`;
 };
 function fupText(p: SharePolicy) {
+  if (p.manual_status) return MANUAL_STATUSES[p.manual_status]?.label ?? "Marked";
   if (p.maturity_date && p.maturity_date <= todayIst()) return "Matured";
   return p.policy_status === "No premium due" && !p.first_unpaid_premium ? "No premium due" : p.first_unpaid_premium ? formatMonth(p.first_unpaid_premium) : "-";
 }
 
 /* ───────────────────────────── Letterhead & footer ───────────────────────────── */
-function letterhead(doc: jsPDF, compact = false): number {
+/** Agent letterhead. `light`: pale indigo band with dark text (for list exports that get printed). */
+function letterhead(doc: jsPDF, compact = false, light = false): number {
   const w = doc.internal.pageSize.getWidth();
   const h = compact ? 24 : 34;
-  doc.setFillColor(...NAVY);
+  doc.setFillColor(...(light ? ([238, 242, 255] as RGB) : NAVY));
   doc.rect(0, 0, w, h, "F");
   // Accent stripe
   doc.setFillColor(...INDIGO);
@@ -84,15 +90,18 @@ function letterhead(doc: jsPDF, compact = false): number {
 
   const tx = mx + m + 5;
   doc.setFontSize(compact ? 12.5 : 16);
+  if (light) doc.setTextColor(...NAVY);
   doc.text(AGENT.name, tx, compact ? 11 : 15);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(compact ? 8 : 9.5);
-  doc.setTextColor(199, 210, 254);
+  if (light) doc.setTextColor(...INDIGO);
+  else doc.setTextColor(199, 210, 254);
   doc.text(`${AGENT.designation}  ·  Life · Health · General Insurance`, tx, compact ? 16.5 : 21.5);
 
   // Contact block (right)
   doc.setFontSize(compact ? 8 : 9);
-  doc.setTextColor(226, 232, 240);
+  if (light) doc.setTextColor(...SLATE);
+  else doc.setTextColor(226, 232, 240);
   const right = w - 14;
   const phones = AGENT.phones.map(formatPhone).join("   |   ");
   doc.text(`Phone: ${phones}`, right, compact ? 10.5 : 13.5, { align: "right" });
@@ -244,7 +253,7 @@ export function customerPdf(c: ShareCustomer, policies: SharePolicy[]): Uint8Arr
         ["Policyholder", p.policyholder_name, "Mode", p.payment_mode ?? "-"],
         ["Plan / Term / PPT", planText(p), "Premium", rs(p.premium_amount)],
         ["Date of commencement", d(p.date_of_commencement), "Sum assured", rs(p.sum_assured)],
-        ["F.U.P.", fupText(p), "Next due date", due && fupText(p) !== "Matured" ? d(due) : "-"],
+        ["F.U.P.", fupText(p), "Next due date", due && !p.manual_status && fupText(p) !== "Matured" ? d(due) : "-"],
         ["Maturity date", d(p.maturity_date), "", ""],
         ...(p.nominee_name ? [["Nominee", `${p.nominee_name}${p.nominee_relation ? ` (${p.nominee_relation})` : ""}`, "", ""]] : []),
       ],
@@ -286,7 +295,7 @@ export interface ExportPolicyRow extends SharePolicy {
 export function policiesPdf(rows: ExportPolicyRow[], title: string, filterText: string): Uint8Array {
   const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "landscape" });
   const w = doc.internal.pageSize.getWidth();
-  let y = letterhead(doc, true) + 9;
+  let y = letterhead(doc, true, true) + 9;
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(15);
@@ -307,7 +316,7 @@ export function policiesPdf(rows: ExportPolicyRow[], title: string, filterText: 
     theme: "striped",
     margin: { left: 14, right: 14, bottom: 24, top: 32 },
     styles: { font: "helvetica", fontSize: 8, cellPadding: 2, textColor: INK, lineColor: LINE, lineWidth: 0.1 },
-    headStyles: { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 8 },
+    headStyles: { fillColor: [224, 231, 255], textColor: NAVY, fontStyle: "bold", fontSize: 8, lineColor: [199, 210, 254], lineWidth: 0.1 },
     alternateRowStyles: { fillColor: PANEL },
     head: [["#", "Policy No.", "Policyholder", "Mobile", "Plan/T/PT", "D.O.C.", "Mode", "Premium", "Sum assured", "F.U.P.", "Next due", "Status", "Maturity", "Agency"]],
     body: rows.map((p, i) => [
@@ -321,7 +330,7 @@ export function policiesPdf(rows: ExportPolicyRow[], title: string, filterText: 
       rs(p.premium_amount),
       rs(p.sum_assured),
       fupText(p),
-      p.first_unpaid_premium && fupText(p) !== "Matured" ? d(dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement)) : "-",
+      p.first_unpaid_premium && !p.manual_status && fupText(p) !== "Matured" ? d(dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement)) : "-",
       statusText(policyStatus(p)).label,
       d(p.maturity_date),
       p.agency_code,
@@ -329,14 +338,17 @@ export function policiesPdf(rows: ExportPolicyRow[], title: string, filterText: 
     rowPageBreak: "avoid",
     columnStyles: { 0: { halign: "right", cellWidth: 11, textColor: SLATE }, 1: { fontStyle: "bold" }, 7: { halign: "right" }, 8: { halign: "right" } },
     didParseCell: (data) => {
-      if (data.section === "body" && (data.column.index === 9 || data.column.index === 11)) {
+      if (data.section !== "body") return;
+      // Surrendered / FP cheque dishonour / death claim / closed: light red row.
+      if (rows[data.row.index].manual_status) data.cell.styles.fillColor = [254, 226, 226];
+      if (data.column.index === 9 || data.column.index === 11) {
         data.cell.styles.textColor = statusOf(rows[data.row.index]).text;
         data.cell.styles.fontStyle = "bold";
       }
     },
     // Repeat the compact letterhead on continuation pages.
     willDrawPage: (data) => {
-      if (data.pageNumber > 1) letterhead(doc, true);
+      if (data.pageNumber > 1) letterhead(doc, true, true);
     },
   });
   footer(doc);

@@ -162,7 +162,11 @@ export function FamilyCard({
             <ul className="divide-y">
               {policies.map((p) => (
                 <li key={p.id}>
-                  <Link href={`/policies/${p.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm hover:bg-muted/40">
+                  <Link href={`/policies/${p.id}`} className={cn(
+                      "flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm hover:bg-muted/40",
+                      p.manual_status && "bg-red-50/80 shadow-[inset_3px_0_0_rgb(239_68_68)] hover:bg-red-50",
+                    )}
+                  >
                     <span className="tabular w-24 font-medium text-indigo-600">{p.policy_number}</span>
                     <span className="min-w-0 flex-1 truncate">
                       {p.policyholder_name}
@@ -171,7 +175,7 @@ export function FamilyCard({
                     <span className="tabular text-xs text-muted-foreground">
                       {p.payment_mode ?? "—"} {formatINR(p.premium_amount)}
                     </span>
-                    <FupBadge fup={p.first_unpaid_premium} maturity={p.maturity_date} />
+                    <FupBadge fup={p.first_unpaid_premium} maturity={p.maturity_date} marked={p.manual_status} />
                     <PolicyStatusBadge policy={p} />
                   </Link>
                 </li>

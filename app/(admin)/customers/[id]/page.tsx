@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cn } from "@/lib/utils/cn";
 import { notFound } from "next/navigation";
 import { Pencil, ScrollText, ShieldCheck, ShieldOff } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/admin";
@@ -27,7 +28,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
     supabase
       .from("policies")
       .select(
-        "id, policy_number, agency_code, policyholder_name, plan_term_premium_term, plan_number, premium_paying_term, sum_assured, payment_mode, premium_amount, first_unpaid_premium, date_of_commencement, maturity_date, policy_status",
+        "id, policy_number, agency_code, policyholder_name, plan_term_premium_term, plan_number, premium_paying_term, sum_assured, payment_mode, premium_amount, first_unpaid_premium, date_of_commencement, maturity_date, policy_status, manual_status",
       )
       .eq("customer_id", id)
       .order("date_of_commencement", { ascending: true }),
@@ -46,7 +47,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const { data: famPolicies } = famIds.length > 1
     ? await supabase
         .from("policies")
-        .select("id, policy_number, policyholder_name, customer_id, premium_amount, sum_assured, first_unpaid_premium, payment_mode, date_of_commencement, premium_paying_term, maturity_date, policy_status, plan_number, plan_term_premium_term")
+        .select("id, policy_number, policyholder_name, customer_id, premium_amount, sum_assured, first_unpaid_premium, payment_mode, date_of_commencement, premium_paying_term, maturity_date, policy_status, manual_status, plan_number, plan_term_premium_term")
         .in("customer_id", famIds)
         .order("policyholder_name")
     : { data: [] };
@@ -129,8 +130,14 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
               <ul className="divide-y border-t">
                 {policies.map((p) => (
                   <li key={p.id}>
-                    <Link href={`/policies/${p.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-muted/50 md:px-5">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent text-primary">
+                    <Link
+                      href={`/policies/${p.id}`}
+                      className={cn(
+                        "flex items-center gap-3 px-4 py-3 hover:bg-muted/50 md:px-5",
+                        p.manual_status && "bg-red-50/80 shadow-[inset_3px_0_0_rgb(239_68_68)] hover:bg-red-50",
+                      )}
+                    >
+                      <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-md", p.manual_status ? "bg-red-100 text-red-600" : "bg-accent text-primary")}>
                         <ScrollText className="h-[18px] w-[18px]" />
                       </div>
                       <div className="min-w-0 flex-1">
@@ -145,7 +152,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                         </p>
                       </div>
                       <span className="flex shrink-0 flex-col items-end gap-1">
-                        <FupBadge fup={p.first_unpaid_premium} maturity={p.maturity_date} />
+                        <FupBadge fup={p.first_unpaid_premium} maturity={p.maturity_date} marked={p.manual_status} />
                         <PolicyStatusBadge policy={p} />
                       </span>
                     </Link>

@@ -1,6 +1,7 @@
 import { formatDate, formatINR, formatMonth } from "@/lib/utils/format";
 import { dueDateFromFup } from "@/lib/utils/normalize";
 import { AGENT, formatPhone } from "@/lib/agent-profile";
+import { MANUAL_STATUSES } from "@/lib/utils/policy-status";
 
 const SIGNATURE = ["", `— *${AGENT.name}*, ${AGENT.designation}`, `${AGENT.phones.map(formatPhone).join(" / ")}`, AGENT.email];
 
@@ -17,6 +18,7 @@ export interface SharePolicy {
   policy_status: string | null;
   plan_number?: string | null;
   premium_paying_term?: number | null;
+  manual_status?: string | null;
   nominee_name?: string | null;
   nominee_relation?: string | null;
 }
@@ -33,8 +35,9 @@ function policyLines(p: SharePolicy, index?: number): string[] {
   const head = index !== undefined ? `${index}. ` : "";
   const pad = index !== undefined ? "   " : "";
   const due = dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement);
-  const fup =
-    p.policy_status === "No premium due" && !p.first_unpaid_premium
+  const fup = p.manual_status
+    ? `${MANUAL_STATUSES[p.manual_status]?.label ?? "Closed"} (no premium due)`
+    : p.policy_status === "No premium due" && !p.first_unpaid_premium
       ? "No premium due"
       : `${formatMonth(p.first_unpaid_premium)}${due ? ` (due ${formatDate(due)})` : ""}`;
   return [

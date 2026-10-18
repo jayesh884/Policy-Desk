@@ -44,6 +44,7 @@ export const FIELD_LABEL: Record<string, string> = {
   "policy.payment_mode": "Mode",
   "policy.premium_amount": "Premium",
   "policy.policy_status": "Status",
+  "policy.manual_status": "Status (marked)",
   "policy.maturity_date": "Maturity date",
   "policy.customer_id": "Customer link",
   "policy.due_list_month": "Due list month",

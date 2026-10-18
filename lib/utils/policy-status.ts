@@ -13,8 +13,23 @@ import { planInfo } from "../lic-plans.ts";
  *  - Fully paid:    premium paying term complete — in force till maturity, no more premium.
  *  - Matured:       maturity date reached.
  * These are guidelines; exact rights depend on the plan's policy conditions.
+ * A status the agent marks by hand (surrendered, FP cheque dishonour, death claim, closed)
+ * overrides all of the above.
  */
-export type PolicyStatusCode = "INFORCE" | "GRACE" | "LAPSED" | "PAID_UP" | "CLOSED" | "FULLY_PAID" | "MATURED" | "UNKNOWN";
+export type ManualStatusCode = "SURRENDERED" | "FP_CHEQUE_DISHONOUR" | "DEATH_CLAIM" | "MARKED_CLOSED";
+export type PolicyStatusCode = "INFORCE" | "GRACE" | "LAPSED" | "PAID_UP" | "CLOSED" | "FULLY_PAID" | "MATURED" | "UNKNOWN" | ManualStatusCode;
+
+/** Stored value of policies.manual_status → status code and label. */
+export const MANUAL_STATUSES: Record<string, { code: ManualStatusCode; label: string; detail: string }> = {
+  SURRENDERED: { code: "SURRENDERED", label: "Surrendered", detail: "Policy surrendered · no further premium" },
+  FP_CHEQUE_DISHONOUR: { code: "FP_CHEQUE_DISHONOUR", label: "FP cheque dishonour", detail: "First premium cheque dishonoured · policy not in force" },
+  DEATH_CLAIM: { code: "DEATH_CLAIM", label: "Death claim", detail: "Death claim · no further premium" },
+  CLOSED: { code: "MARKED_CLOSED", label: "Closed", detail: "Marked closed by agent · no further premium" },
+};
+
+export function isManualStatus(code: PolicyStatusCode): code is ManualStatusCode {
+  return code === "SURRENDERED" || code === "FP_CHEQUE_DISHONOUR" || code === "DEATH_CLAIM" || code === "MARKED_CLOSED";
+}
 
 export interface PolicyStatus {
   code: PolicyStatusCode;
@@ -36,6 +51,7 @@ export interface StatusPolicy {
   policy_status?: string | null;
   plan_number?: string | null;
   plan_term_premium_term?: string | null;
+  manual_status?: string | null;
 }
 
 const GRACE_DAYS: Record<string, number> = { Monthly: 15, SSS: 15 };
@@ -64,6 +80,8 @@ function monthsBetween(a: string, b: string): number {
 
 export function policyStatus(p: StatusPolicy, today = todayIst()): PolicyStatus {
   const base = { dueDate: null, graceEnd: null, revivalUntil: null, revivalOpen: false, paidUpValue: false };
+  const manual = p.manual_status ? MANUAL_STATUSES[p.manual_status] : undefined;
+  if (manual) return { code: manual.code, ...base };
   if (p.maturity_date && p.maturity_date <= today) return { code: "MATURED", ...base };
   if (p.payment_mode === "Single") return { code: "FULLY_PAID", ...base };
 
@@ -118,6 +136,13 @@ export function statusText(s: PolicyStatus): { label: string; detail: string } {
       return { label: "Fully paid", detail: "Premium paying term complete · in force till maturity" };
     case "MATURED":
       return { label: "Matured", detail: "Maturity date reached · maturity benefit due" };
+    case "SURRENDERED":
+    case "FP_CHEQUE_DISHONOUR":
+    case "DEATH_CLAIM":
+    case "MARKED_CLOSED": {
+      const m = Object.values(MANUAL_STATUSES).find((x) => x.code === s.code)!;
+      return { label: m.label, detail: m.detail };
+    }
     default:
       return { label: "Status unknown", detail: "F.U.P. not available" };
   }
@@ -133,4 +158,8 @@ export const STATUS_TONE: Record<PolicyStatusCode, string> = {
   FULLY_PAID: "bg-teal-50 text-teal-700 ring-teal-200",
   MATURED: "bg-violet-50 text-violet-700 ring-violet-200",
   UNKNOWN: "bg-slate-100 text-slate-600 ring-slate-200",
+  SURRENDERED: "bg-red-100 text-red-700 ring-red-300",
+  FP_CHEQUE_DISHONOUR: "bg-red-100 text-red-700 ring-red-300",
+  DEATH_CLAIM: "bg-red-100 text-red-700 ring-red-300",
+  MARKED_CLOSED: "bg-red-100 text-red-700 ring-red-300",
 };

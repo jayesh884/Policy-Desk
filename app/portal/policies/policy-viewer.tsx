@@ -17,7 +17,7 @@ import { CopyButton } from "@/components/copy-button";
 import { PremiumCalendar } from "@/components/policies/premium-calendar";
 import { Celebration } from "@/components/portal/celebration";
 import { DatePicker } from "@/components/ui/date-picker";
-import { STATUS_TONE, type PolicyStatus } from "@/lib/utils/policy-status";
+import { isManualStatus, STATUS_TONE, type PolicyStatus } from "@/lib/utils/policy-status";
 
 function statusDetail(s: PolicyStatus, t: (typeof PORTAL_DICT)["en"]): string | null {
   const d = (v: string | null) => (v ? formatDate(v) : "—");
@@ -43,6 +43,8 @@ function statusDetail(s: PolicyStatus, t: (typeof PORTAL_DICT)["en"]): string | 
 
 /** Paid up: no premium due at all, or the F.U.P. is after the current month. */
 function isPaidUp(p: PortalPolicy, month: string): boolean {
+  // Surrendered / death claim / closed: nothing to celebrate.
+  if (isManualStatus(p.lic_status.code)) return false;
   if (p.no_premium_due && !p.first_unpaid_premium) return true;
   return !!p.first_unpaid_premium && p.first_unpaid_premium > month;
 }
@@ -126,15 +128,19 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
   const p = policies[Math.min(active, policies.length - 1)];
   const month = currentMonthIso();
   const matured = !!p.maturity_date && p.maturity_date <= new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+  // Surrendered / death claim / closed (marked by the agent): no premium either.
+  const marked = isManualStatus(p.lic_status.code);
   // Matured policies have no premium left: show "Matured" instead of an F.U.P.
-  const noPremium = (p.no_premium_due && !p.first_unpaid_premium) || matured;
+  const noPremium = (p.no_premium_due && !p.first_unpaid_premium) || matured || marked;
   const overdue = !noPremium && p.first_unpaid_premium !== null && p.first_unpaid_premium < month;
   const thisMonth = !noPremium && p.first_unpaid_premium === month;
   const recentDueList = p.due_list_month && p.due_list_month >= month.slice(0, 4) + "-01-01";
   const mode = p.payment_mode ? t.modes[p.payment_mode] ?? p.payment_mode : "—";
   const paidUp = isPaidUp(p, month);
 
-  const status = matured
+  const status = marked
+    ? { label: t.stLabel[p.lic_status.code], cls: "bg-red-50 text-red-700 ring-red-100", icon: AlertTriangle }
+    : matured
     ? { label: t.stLabel.MATURED, cls: "bg-violet-50 text-violet-700 ring-violet-100", icon: CheckCircle2 }
     : noPremium
     ? { label: t.statusNoPremium, cls: "bg-emerald-50 text-emerald-700 ring-emerald-100", icon: CheckCircle2 }
@@ -212,7 +218,7 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
           <div
             className={cn(
               "flex h-12 w-12 shrink-0 items-center justify-center rounded-full",
-              overdue ? "bg-rose-50 text-rose-700" : thisMonth ? "bg-amber-50 text-amber-700" : noPremium ? "bg-emerald-50 text-emerald-700" : "bg-indigo-50 text-indigo-600",
+              marked ? "bg-red-50 text-red-600" : overdue ? "bg-rose-50 text-rose-700" : thisMonth ? "bg-amber-50 text-amber-700" : noPremium ? "bg-emerald-50 text-emerald-700" : "bg-indigo-50 text-indigo-600",
             )}
           >
             {overdue ? <AlertTriangle className="h-6 w-6" /> : <CalendarClock className="h-6 w-6" />}
@@ -221,8 +227,8 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
             <p className="text-sm text-slate-500">{t.nextDue}</p>
             {noPremium ? (
               <>
-                <p className={cn("text-2xl font-bold", matured ? "text-violet-700" : "text-emerald-700")}>
-                  {matured ? `${t.stLabel.MATURED} · ${formatDate(p.maturity_date)}` : t.noPremiumDue}
+                <p className={cn("text-2xl font-bold", marked ? "text-red-700" : matured ? "text-violet-700" : "text-emerald-700")}>
+                  {marked ? t.stLabel[p.lic_status.code] : matured ? `${t.stLabel.MATURED} · ${formatDate(p.maturity_date)}` : t.noPremiumDue}
                 </p>
                 <p className="text-sm text-slate-500">{t.noFurtherPremium}</p>
               </>
@@ -396,7 +402,7 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
                 <span className="block text-xs font-normal text-slate-500">{t.sbSummary(p.sb.count, formatINR(p.sb.total, true))}</span>
               </Field>
             )}
-            <Field label={t.fup}>{matured ? t.stLabel.MATURED : noPremium ? t.noPremiumDue : formatMonth(p.first_unpaid_premium)}</Field>
+            <Field label={t.fup}>{marked ? t.stLabel[p.lic_status.code] : matured ? t.stLabel.MATURED : noPremium ? t.noPremiumDue : formatMonth(p.first_unpaid_premium)}</Field>
           </dl>
           <p className="mt-5 text-xs leading-relaxed text-slate-500">{t.disclaimer}</p>
         </CardContent>

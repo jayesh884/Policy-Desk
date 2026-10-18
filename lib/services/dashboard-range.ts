@@ -75,7 +75,7 @@ export async function rangeStats(supabase: AnyClient, r: DateRange) {
   const modes = new Map<string, number>();
   for (const p of started) modes.set(p.payment_mode ?? "Not set", (modes.get(p.payment_mode ?? "Not set") ?? 0) + 1);
 
-  const live = all.filter((p) => p.first_unpaid_premium && !(p.maturity_date && p.maturity_date <= today));
+  const live = all.filter((p) => p.first_unpaid_premium && !p.manual_status && !(p.maturity_date && p.maturity_date <= today));
   const dueDates = live.map((p) => dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement)).filter((d): d is string => !!d);
   const dueInRange = dueDates.filter((d) => d >= r.from && d <= r.to).length;
   const overdueBefore = dueDates.filter((d) => d < r.from && d < today).length;

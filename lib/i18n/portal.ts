@@ -100,7 +100,7 @@ const en = {
   nextSb: "Next survival benefit",
   sbSummary: (n: number, total: string) => `${n} installments · total ${total}`,
   policyStatus: "Policy status",
-  stLabel: { INFORCE: "In force", GRACE: "Grace period", LAPSED: "Lapsed", PAID_UP: "Paid-up (reduced)", CLOSED: "Closed", FULLY_PAID: "Fully paid", MATURED: "Matured", UNKNOWN: "Status unknown" } as Record<string, string>,
+  stLabel: { INFORCE: "In force", GRACE: "Grace period", LAPSED: "Lapsed", PAID_UP: "Paid-up (reduced)", CLOSED: "Closed", FULLY_PAID: "Fully paid", MATURED: "Matured", UNKNOWN: "Status unknown", SURRENDERED: "Surrendered", FP_CHEQUE_DISHONOUR: "First premium cheque dishonoured", DEATH_CLAIM: "Death claim", MARKED_CLOSED: "Closed" } as Record<string, string>,
   stDetail: {
     INFORCE: (due: string) => `Premiums up to date · next due ${due}`,
     GRACE: (due: string, end: string) => `Premium due ${due} · pay by ${end} to keep your cover`,
@@ -245,7 +245,7 @@ const hi: PortalDict = {
   nextSb: "अगला सर्वाइवल बेनिफिट",
   sbSummary: (n, total) => `${n} किस्तें · कुल ${total}`,
   policyStatus: "पॉलिसी स्थिति",
-  stLabel: { INFORCE: "चालू (इन-फ़ोर्स)", GRACE: "ग्रेस अवधि", LAPSED: "लैप्स", PAID_UP: "पेड-अप (कम)", CLOSED: "बंद", FULLY_PAID: "पूरा भुगतान", MATURED: "परिपक्व", UNKNOWN: "स्थिति अज्ञात" },
+  stLabel: { INFORCE: "चालू (इन-फ़ोर्स)", GRACE: "ग्रेस अवधि", LAPSED: "लैप्स", PAID_UP: "पेड-अप (कम)", CLOSED: "बंद", FULLY_PAID: "पूरा भुगतान", MATURED: "परिपक्व", UNKNOWN: "स्थिति अज्ञात", SURRENDERED: "सरेंडर", FP_CHEQUE_DISHONOUR: "पहली किस्त का चेक बाउंस", DEATH_CLAIM: "डेथ क्लेम", MARKED_CLOSED: "बंद" },
   stDetail: {
     INFORCE: (due) => `प्रीमियम अप टू डेट · अगला देय ${due}`,
     GRACE: (due, end) => `प्रीमियम देय ${due} · कवर बनाए रखने के लिए ${end} तक भरें`,
@@ -388,7 +388,7 @@ const gu: PortalDict = {
   nextSb: "આગામી સર્વાઇવલ બેનિફિટ",
   sbSummary: (n, total) => `${n} હપ્તા · કુલ ${total}`,
   policyStatus: "પોલિસી સ્થિતિ",
-  stLabel: { INFORCE: "ચાલુ (ઇન-ફોર્સ)", GRACE: "ગ્રેસ અવધિ", LAPSED: "લેપ્સ", PAID_UP: "પેઇડ-અપ (ઘટાડેલ)", CLOSED: "બંધ", FULLY_PAID: "સંપૂર્ણ ભરાયેલ", MATURED: "પાકેલ", UNKNOWN: "સ્થિતિ અજાણ" },
+  stLabel: { INFORCE: "ચાલુ (ઇન-ફોર્સ)", GRACE: "ગ્રેસ અવધિ", LAPSED: "લેપ્સ", PAID_UP: "પેઇડ-અપ (ઘટાડેલ)", CLOSED: "બંધ", FULLY_PAID: "સંપૂર્ણ ભરાયેલ", MATURED: "પાકેલ", UNKNOWN: "સ્થિતિ અજાણ", SURRENDERED: "સરેન્ડર", FP_CHEQUE_DISHONOUR: "પ્રથમ હપ્તાનો ચેક બાઉન્સ", DEATH_CLAIM: "ડેથ ક્લેમ", MARKED_CLOSED: "બંધ" },
   stDetail: {
     INFORCE: (due) => `પ્રીમિયમ અપ ટુ ડેટ · આગામી ભરવાની તારીખ ${due}`,
     GRACE: (due, end) => `પ્રીમિયમ ${due} એ બાકી · કવર ચાલુ રાખવા ${end} સુધી ભરો`,

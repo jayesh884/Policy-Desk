@@ -44,6 +44,7 @@ export default async function DuesPage({
     )
     .not("first_unpaid_premium", "is", null)
     .or(`maturity_date.is.null,maturity_date.gt.${todayIst()}`)
+    .is("manual_status", null)
     .order("first_unpaid_premium", { ascending: true })
     .order("date_of_commencement", { ascending: true })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);

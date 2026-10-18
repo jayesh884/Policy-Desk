@@ -325,3 +325,53 @@ export async function markPremiumPaidAction(policyId: string, expectedFup: strin
     return { ok: false, error: (e as Error).message };
   }
 }
+
+/**
+ * Marks policies surrendered / FP cheque dishonour / death claim / closed, or clears the mark
+ * (status = null → back to the LIC-rule status). Works for one policy or a selection.
+ */
+export async function setManualStatusAction(ids: string[], status: string | null, note?: string): Promise<ActionResult<{ updated: number }>> {
+  const { MANUAL_STATUSES } = await import("@/lib/utils/policy-status");
+  if (status !== null && !MANUAL_STATUSES[status]) return { ok: false, error: "Unknown status" };
+  const clean = [...new Set(ids)].filter((id) => /^[0-9a-f-]{36}$/.test(id));
+  if (!clean.length) return { ok: false, error: "Select at least one policy." };
+  if (clean.length > 5000) return { ok: false, error: "Too many policies at once (max 5000)." };
+  const text = note?.trim().slice(0, 500) || null;
+  try {
+    const ctx = await requireAdminAction();
+    let updated = 0;
+    // Small batches keep each write short (no long locks on the live table).
+    for (let i = 0; i < clean.length; i += 200) {
+      const part = clean.slice(i, i + 200);
+      const { data: before } = await ctx.supabase.from("policies").select("id, customer_id, manual_status").in("id", part);
+      const changed = (before ?? []).filter((b) => (b.manual_status ?? null) !== status);
+      if (!changed.length) continue;
+      const { error } = await ctx.supabase
+        .from("policies")
+        .update({ manual_status: status, manual_status_note: status ? text : null, manual_status_at: status ? new Date().toISOString() : null })
+        .in("id", changed.map((b) => b.id));
+      if (error) return { ok: false, error: error.message };
+      await ctx.supabase.from("policy_update_history").insert(
+        changed.map((b) => ({
+          policy_id: b.id,
+          customer_id: b.customer_id,
+          field_name: "policy.manual_status",
+          previous_value: b.manual_status,
+          new_value: status,
+          updated_by: ctx.userId,
+          update_reason: status ? `Status marked by agent${text ? `: ${text}` : ""}` : "Status mark removed (back to LIC rules)",
+        })),
+      );
+      updated += changed.length;
+    }
+    await writeAudit(ctx, "policy.status_marked", "policy", clean.length === 1 ? clean[0] : null, { status, note: text, policies: clean.length, updated });
+    revalidatePath("/policies");
+    if (clean.length === 1) revalidatePath(`/policies/${clean[0]}`);
+    revalidatePath("/dashboard");
+    revalidatePath("/dues");
+    revalidatePath("/reminders");
+    return { ok: true, data: { updated } };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}

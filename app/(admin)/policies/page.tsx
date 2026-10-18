@@ -8,7 +8,8 @@ import { FilterBar } from "@/components/filter-bar";
 import { PoliciesTable, type PolicyRow } from "@/components/policies/policies-table";
 import { buildHref, pageParam, sanitizeSearch } from "@/lib/utils/search";
 import { PAYMENT_MODES } from "@/lib/utils/normalize";
-import { applyPolicyFilters, describePolicyFilters, matchesStatus, pickPolicyFilters, STATUS_FILTER } from "@/lib/services/policy-filters";
+import { applyPolicyFilters, DATE_FIELDS, describePolicyFilters, matchesPolicyFilters, needsPostFilter, pickPolicyFilters, STATUS_FILTER } from "@/lib/services/policy-filters";
+import { SelectionBar } from "@/components/policies/policy-selection";
 
 export const metadata = { title: "Policy Master" };
 const PAGE_SIZE = 25;
@@ -16,7 +17,7 @@ const PAGE_SIZE = 25;
 export default async function PoliciesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string; mode?: string; fup?: string; agency?: string; linked?: string; sort?: string; status?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; mode?: string; fup?: string; agency?: string; linked?: string; sort?: string; status?: string; date?: string; from?: string; to?: string }>;
 }) {
   const sp = await searchParams;
   const { supabase } = await requireAdmin();
@@ -26,10 +27,10 @@ export default async function PoliciesPage({
   const exportQuery = buildHref("", { ...filters }).replace(/^\?/, "");
 
   const COLS =
-    "id, policy_number, agency_code, policyholder_name, customer_id, plan_term_premium_term, plan_number, premium_paying_term, maturity_date, policy_status, sum_assured, payment_mode, premium_amount, first_unpaid_premium, date_of_commencement";
-  const byStatus = !!(filters.status && STATUS_FILTER[filters.status]);
+    "id, policy_number, agency_code, policyholder_name, customer_id, plan_term_premium_term, plan_number, premium_paying_term, maturity_date, policy_status, manual_status, sum_assured, payment_mode, premium_amount, first_unpaid_premium, date_of_commencement";
+  const byStatus = needsPostFilter(filters);
 
-  // Status is computed from the policy, so with a status filter every match is fetched and filtered here.
+  // Status and next due date are computed, so with those filters every match is fetched and filtered here.
   async function load(): Promise<{ data: PolicyRow[]; count: number; error: { message: string } | null }> {
     if (!byStatus) {
       const r = await applyPolicyFilters(supabase.from("policies").select(COLS, { count: "exact" }), filters).range(
@@ -45,7 +46,7 @@ export default async function PoliciesPage({
       all.push(...((r.data ?? []) as PolicyRow[]));
       if (!r.data || r.data.length < 1000) break;
     }
-    const matched = all.filter((p) => matchesStatus(p, filters.status));
+    const matched = all.filter((p) => matchesPolicyFilters(p, filters));
     return { data: matched.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), count: matched.length, error: null };
   }
 
@@ -98,6 +99,14 @@ export default async function PoliciesPage({
                 { value: "none", label: "No F.U.P." },
               ],
             },
+            {
+              name: "date",
+              label: `Dates: ${DATE_FIELDS.due}`,
+              options: [
+                { value: "doc", label: `Dates: ${DATE_FIELDS.doc}` },
+                { value: "maturity", label: `Dates: ${DATE_FIELDS.maturity}` },
+              ],
+            },
             { name: "agency", label: "All agency codes", options: (codes ?? []).map((c) => ({ value: c.code, label: c.code })) },
             { name: "linked", label: "Linked & unlinked", options: [{ value: "no", label: "Not linked to customer" }] },
             {
@@ -111,6 +120,7 @@ export default async function PoliciesPage({
               ],
             },
           ]}
+          dateRange={{ from: "from", to: "to", label: `${DATE_FIELDS[filters.date && DATE_FIELDS[filters.date] ? filters.date : "due"]} between` }}
         />
         {error ? (
           <p className="p-6 text-sm text-destructive">Could not load policies: {error.message}</p>
@@ -124,12 +134,13 @@ export default async function PoliciesPage({
         ) : (
           <EmptyState
             icon={ScrollText}
-            title={q || sp.mode || sp.fup || sp.status ? "No policies match these filters" : "No policies yet"}
+            title={q || sp.mode || sp.fup || sp.status || sp.from || sp.to ? "No policies match these filters" : "No policies yet"}
             description="Import the Excel Master Report to populate the Policy Master."
             className="border-t"
           />
         )}
       </Card>
+      <SelectionBar />
     </>
   );
 }

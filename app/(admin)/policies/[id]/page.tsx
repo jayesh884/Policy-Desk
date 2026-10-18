@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, BellRing, CalendarClock, Gift, History, PartyPopper, Pencil, ReceiptIndianRupee, FileText, ScrollText, ShieldCheck, UserRound } from "lucide-react";
+import { AlertTriangle, BellRing, CalendarClock, Flag, Gift, History, PartyPopper, Pencil, ReceiptIndianRupee, FileText, ScrollText, ShieldCheck, UserRound } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/admin";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Table, TBody, TD, TH, THead, TR } from "@/components/ui/primitives";
@@ -17,7 +17,8 @@ import { FupRequestActions } from "@/components/policies/fup-request-actions";
 import { RevertFupButton } from "@/components/policies/revert-fup-button";
 import { PolicyStatusBadge } from "@/components/policies/policy-status-badge";
 import { planName } from "@/lib/lic-plans";
-import { todayIst } from "@/lib/utils/policy-status";
+import { MANUAL_STATUSES, todayIst } from "@/lib/utils/policy-status";
+import { ManualStatusButton } from "@/components/policies/manual-status-dialog";
 import { cn } from "@/lib/utils/cn";
 import { policyShareText, whatsappLink } from "@/lib/services/share-text";
 import { CopyButton } from "@/components/copy-button";
@@ -73,6 +74,9 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
   const customer = p.customers as { id: string; full_name: string; date_of_birth: string | null; mobile_number: string | null; address: string | null } | null;
   const nextDue = dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement);
   const matured = !!p.maturity_date && p.maturity_date <= today;
+  // Surrendered / FP cheque dishonour / death claim / closed, marked by the agent.
+  const marked = p.manual_status ? MANUAL_STATUSES[p.manual_status as string] ?? null : null;
+  const noDue = matured || !!marked;
 
   return (
     <>
@@ -87,8 +91,9 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
         description={`${p.policyholder_name} · Agency ${p.agency_code}`}
         actions={
           <>
-            {!matured && <UpdateFupButton policyId={p.id} fup={p.first_unpaid_premium} mode={p.payment_mode} doc={p.date_of_commencement} />}
-            {!matured && <RevertFupButton policyId={p.id} fup={p.first_unpaid_premium} />}
+            {!noDue && <UpdateFupButton policyId={p.id} fup={p.first_unpaid_premium} mode={p.payment_mode} doc={p.date_of_commencement} />}
+            {!noDue && <RevertFupButton policyId={p.id} fup={p.first_unpaid_premium} />}
+            <ManualStatusButton policyId={p.id} current={p.manual_status} note={p.manual_status_note} />
             <ShareActions
               text={policyShareText(p)}
               whatsappHref={whatsappLink(policyShareText(p), (p.customers as { mobile_number?: string | null } | null)?.mobile_number)}
@@ -103,6 +108,19 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
           </>
         }
       />
+
+      {marked && (
+        <Card className="mb-4 flex items-start gap-3 border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          <Flag className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+          <span className="flex-1">
+            <strong className="text-base">{marked.label}</strong>
+            {p.manual_status_at && <span className="text-red-700"> · marked {formatDateTime(p.manual_status_at)}</span>}
+            <span className="block text-red-700">
+              {p.manual_status_note ? `“${p.manual_status_note}”` : marked.detail}. Not shown in dues or reminders.
+            </span>
+          </span>
+        </Card>
+      )}
 
       {pendingReq?.status === "APPLIED" && pendingReq.to_fup === p.first_unpaid_premium && (
         <Card className="mb-4 flex flex-col gap-3 border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 sm:flex-row sm:items-center">
@@ -149,7 +167,13 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
           <p className="tabular mt-1 text-xl font-bold">{formatINR(p.premium_amount)}</p>
           <p className="mt-0.5 text-xs text-sky-50">{p.payment_mode ?? "Mode not set"}</p>
         </div>
-        {matured ? (
+        {marked ? (
+          <div className="rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 p-4 text-white shadow-[0_14px_30px_-16px_rgb(220_38_38/0.7)]">
+            <p className="text-xs font-medium text-red-100">Policy marked</p>
+            <p className="mt-1 text-xl font-bold">{marked.label}</p>
+            <p className="mt-0.5 text-xs text-red-100">No premium due</p>
+          </div>
+        ) : matured ? (
           <div className="rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-500 p-4 text-white shadow-[0_14px_30px_-16px_rgb(139_92_246/0.7)]">
             <p className="text-xs font-medium text-violet-100">Matured on</p>
             <p className="tabular mt-1 text-xl font-bold">{formatDate(p.maturity_date)}</p>
@@ -235,7 +259,7 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
                 <ShieldCheck className="h-3.5 w-3.5" /> Status
               </p>
               <dl className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-3">
-                <Field label="Policy status (LIC rules)" className="col-span-2">
+                <Field label={marked ? "Policy status (marked by you)" : "Policy status (LIC rules)"} className="col-span-2">
                   <PolicyStatusBadge policy={p} detail />
                 </Field>
                 {p.policy_status && (
@@ -257,10 +281,21 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
               </span>
               Premium due
             </CardTitle>
-            <CardDescription>{matured ? "This policy has matured" : "Based on stored F.U.P. and latest LIC due list"}</CardDescription>
+            <CardDescription>
+              {marked ? `Marked ${marked.label.toLowerCase()}` : matured ? "This policy has matured" : "Based on stored F.U.P. and latest LIC due list"}
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            {matured ? (
+            {marked ? (
+              <div className="rounded-xl bg-red-50 p-4 ring-1 ring-red-200">
+                <p className="flex items-center gap-2 font-semibold text-red-800">
+                  <Flag className="h-5 w-5" /> {marked.label}
+                </p>
+                <p className="mt-1 text-sm text-red-700">
+                  No premium is due.{p.first_unpaid_premium ? ` Last F.U.P. on record: ${formatMonth(p.first_unpaid_premium)}.` : ""}
+                </p>
+              </div>
+            ) : matured ? (
               <div className="rounded-xl bg-gradient-to-br from-violet-50 to-fuchsia-50 p-4 ring-1 ring-violet-200">
                 <p className="flex items-center gap-2 font-semibold text-violet-800">
                   <PartyPopper className="h-5 w-5" /> Matured on {formatDate(p.maturity_date)}

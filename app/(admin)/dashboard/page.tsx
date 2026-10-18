@@ -70,6 +70,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       .gte("first_unpaid_premium", range ? `${range.from.slice(0, 7)}-01` : month)
       .lte("first_unpaid_premium", range ? `${range.to.slice(0, 7)}-01` : addMonths(month, 1))
       .or(`maturity_date.is.null,maturity_date.gt.${todayIst()}`)
+      .is("manual_status", null)
       .order("first_unpaid_premium", { ascending: true })
       .limit(range ? 400 : 8),
     supabase
@@ -299,6 +300,19 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               >
                 <span className="tabular block text-xl font-bold leading-tight">{statusCounts[code] ?? 0}</span>
                 <span className="block text-xs font-medium">{statusText({ code } as PolicyStatus).label}</span>
+              </Link>
+            ))}
+          </div>
+          <p className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-red-600">Marked by you</p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {(["SURRENDERED", "FP_CHEQUE_DISHONOUR", "DEATH_CLAIM", "MARKED_CLOSED"] as PolicyStatusCode[]).map((code) => (
+              <Link
+                key={code}
+                href={`/policies?status=${code}`}
+                className={cn("rounded-xl px-3 py-2.5 ring-1 transition-transform hover:-translate-y-0.5", STATUS_TONE[code])}
+              >
+                <span className="tabular block text-xl font-bold leading-tight">{statusCounts[code] ?? 0}</span>
+                <span className="block text-xs font-medium">{code === "MARKED_CLOSED" ? "Closed (marked)" : statusText({ code } as PolicyStatus).label}</span>
               </Link>
             ))}
           </div>

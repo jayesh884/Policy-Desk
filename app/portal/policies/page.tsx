@@ -35,7 +35,7 @@ export default async function PortalPoliciesPage() {
     svc
       .from("policies")
       .select(
-        "id, policy_number, policyholder_name, plan_term_premium_term, plan_number, policy_term, premium_paying_term, sum_assured, premium_amount, payment_mode, first_unpaid_premium, date_of_commencement, due_list_month, due_list_installments, due_list_total_premium, due_list_flag, maturity_date, policy_status, nominee_name, nominee_relation, nominee_age",
+        "id, policy_number, policyholder_name, plan_term_premium_term, plan_number, policy_term, premium_paying_term, sum_assured, premium_amount, payment_mode, first_unpaid_premium, date_of_commencement, due_list_month, due_list_installments, due_list_total_premium, due_list_flag, maturity_date, policy_status, manual_status, nominee_name, nominee_relation, nominee_age",
       )
       .eq("customer_id", session.customerId)
       .order("date_of_commencement", { ascending: true }),
