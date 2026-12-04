@@ -10,6 +10,8 @@ import { ContactCard } from "@/components/portal/contact-card";
 import { planName } from "@/lib/lic-plans";
 import { policyStatus } from "@/lib/utils/policy-status";
 import { dueDateFromFup } from "@/lib/utils/normalize";
+import { VALUE_POLICY_COLS, customerValues, entriesByPolicy } from "@/lib/policy-values";
+import { loadValueEntries } from "@/lib/services/policy-values-data";
 
 export const metadata = { title: "My policies" };
 
@@ -35,7 +37,7 @@ export default async function PortalPoliciesPage() {
     svc
       .from("policies")
       .select(
-        "id, policy_number, policyholder_name, plan_term_premium_term, plan_number, policy_term, premium_paying_term, sum_assured, premium_amount, payment_mode, first_unpaid_premium, date_of_commencement, due_list_month, due_list_installments, due_list_total_premium, due_list_flag, maturity_date, policy_status, manual_status, nominee_name, nominee_relation, nominee_age",
+        `id, policy_number, policyholder_name, plan_term_premium_term, plan_number, policy_term, premium_paying_term, sum_assured, premium_amount, payment_mode, first_unpaid_premium, date_of_commencement, due_list_month, due_list_installments, due_list_total_premium, due_list_flag, maturity_date, policy_status, manual_status, nominee_name, nominee_relation, nominee_age, ${VALUE_POLICY_COLS}`,
       )
       .eq("customer_id", session.customerId)
       .order("date_of_commencement", { ascending: true }),
@@ -51,6 +53,8 @@ export default async function PortalPoliciesPage() {
   const { data: sbAll } = ids.length
     ? await svc.from("survival_benefits").select("policy_id, due_date, amount").in("policy_id", ids).order("due_date")
     : { data: [] };
+  // Only the values the agent switched on for this customer (agent notes are never sent).
+  const valuesBy = entriesByPolicy(await loadValueEntries(svc, ids));
   const todayStr = new Date().toISOString().slice(0, 10);
   const { data: history } = ids.length
     ? await svc
@@ -104,6 +108,7 @@ export default async function PortalPoliciesPage() {
         const next = list.find((s) => s.due_date >= todayStr) ?? null;
         return { count: list.length, total: list.reduce((a, s) => a + Number(s.amount), 0), next: next ? { date: next.due_date as string, amount: Number(next.amount) } : null };
       })(),
+      values: customerValues(p, valuesBy.get(p.id) ?? []),
       lic_status: policyStatus(p),
       pending: pending ? { created_at: pending.created_at as string, to_fup: pending.to_fup as string } : null,
       lastRejected:
@@ -116,12 +121,11 @@ export default async function PortalPoliciesPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <section className="relative mb-5 overflow-hidden rounded-3xl border border-white bg-gradient-to-br from-white via-indigo-50/70 to-sky-50 p-5 shadow-[0_20px_50px_-24px_rgb(79_70_229/0.35)] sm:p-6">
-        <div aria-hidden className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-sky-200/40 blur-3xl" />
+      <section className="relative mb-5 overflow-hidden rounded-2xl border border-neutral-200 bg-white p-5 shadow-[0_1px_2px_rgb(0_0_0/0.03)] sm:p-6">
         <div className="relative flex items-center gap-4">
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-indigo-600">{t.welcome} 👋</p>
-            <h1 className="mt-0.5 break-words text-xl font-bold tracking-tight text-slate-900 md:text-2xl">{customer?.full_name}</h1>
+            <h1 className="mt-0.5 break-words text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">{customer?.full_name}</h1>
             <p className="mt-1 text-sm text-slate-500">{t.welcomeNote}</p>
             <p className="mt-3 flex flex-wrap gap-1.5 text-xs">
               <span className="rounded-full bg-white/90 px-2.5 py-1 font-medium text-slate-600 ring-1 ring-slate-200/80">

@@ -7,7 +7,7 @@ export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
   return (
     <div
       className={cn(
-        "min-w-0 rounded-2xl border border-slate-200/70 bg-card text-card-foreground shadow-[0_1px_2px_rgb(15_23_42/0.04),0_2px_8px_-2px_rgb(15_23_42/0.04)] transition-[box-shadow,border-color] duration-200 hover:border-slate-300/70 hover:shadow-[0_2px_4px_rgb(15_23_42/0.04),0_12px_28px_-12px_rgb(15_23_42/0.14)]",
+        "min-w-0 rounded-xl border border-border bg-card text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/0.03)] transition-[border-color] duration-200",
         className,
       )}
       {...props}
@@ -20,7 +20,7 @@ export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDiv
 export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn("text-[15px] font-semibold leading-tight tracking-tight sm:text-base", className)}
+      className={cn("text-[15px] font-semibold leading-tight tracking-[-0.01em]", className)}
       {...props}
     />
   );
@@ -39,7 +39,7 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
       type={type}
       ref={ref}
       className={cn(
-        "flex h-10 w-full rounded-lg border border-input bg-white px-3 py-2 text-sm shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground focus-visible:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive md:h-9",
+        "flex h-10 w-full rounded-md border border-input bg-white px-3 py-2 text-sm shadow-[0_1px_1px_rgb(0_0_0/0.03)] transition-[border-color,box-shadow] duration-150 placeholder:text-neutral-400 hover:border-neutral-300 focus-visible:border-neutral-900 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-neutral-900/10 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive md:h-9",
         className,
       )}
       {...props}
@@ -53,7 +53,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTML
     <textarea
       ref={ref}
       className={cn(
-        "flex min-h-[80px] w-full rounded-lg border border-input bg-white px-3 py-2 text-sm shadow-[0_1px_2px_rgb(15_23_42/0.04)] placeholder:text-muted-foreground transition-[border-color,box-shadow] duration-150 focus-visible:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:opacity-50",
+        "flex min-h-[80px] w-full rounded-md border border-input bg-white px-3 py-2 text-sm shadow-[0_1px_1px_rgb(0_0_0/0.03)] placeholder:text-neutral-400 transition-[border-color,box-shadow] duration-150 hover:border-neutral-300 focus-visible:border-neutral-900 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-neutral-900/10 disabled:opacity-50",
         className,
       )}
       {...props}
@@ -67,7 +67,7 @@ export const NativeSelect = React.forwardRef<HTMLSelectElement, React.SelectHTML
     <select
       ref={ref}
       className={cn(
-        "block h-10 w-full truncate rounded-lg border border-input bg-white pl-3 pr-9 text-sm font-medium text-slate-700 shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition-[border-color,box-shadow,background-color] duration-150 hover:border-slate-300 focus-visible:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:opacity-50 md:h-9",
+        "block h-10 w-full truncate rounded-md border border-input bg-white pl-3 pr-9 text-sm font-medium text-neutral-800 shadow-[0_1px_1px_rgb(0_0_0/0.03)] transition-[border-color,box-shadow,background-color] duration-150 hover:border-neutral-300 focus-visible:border-neutral-900 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-neutral-900/10 disabled:opacity-50 md:h-9",
         className,
       )}
       {...props}
@@ -79,22 +79,22 @@ export const NativeSelect = React.forwardRef<HTMLSelectElement, React.SelectHTML
 NativeSelect.displayName = "NativeSelect";
 
 export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
-  return <label className={cn("text-sm font-medium leading-none", className)} {...props} />;
+  return <label className={cn("text-[13px] font-medium leading-none text-neutral-800", className)} {...props} />;
 }
 
 /* ------------------------------- Badge ------------------------------ */
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap",
+  "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11.5px] font-medium whitespace-nowrap",
   {
     variants: {
       variant: {
-        default: "border-indigo-100 bg-indigo-50 text-indigo-700",
-        neutral: "border-transparent bg-muted text-muted-foreground",
-        success: "border-emerald-100 bg-emerald-50 text-emerald-700",
-        warning: "border-amber-100 bg-amber-50 text-amber-700",
-        danger: "border-red-100 bg-red-50 text-red-700",
-        info: "border-sky-100 bg-sky-50 text-sky-700",
-        violet: "border-violet-100 bg-violet-50 text-violet-700",
+        default: "border-neutral-900 bg-neutral-900 text-white",
+        neutral: "border-neutral-200 bg-neutral-100 text-neutral-600",
+        success: "border-emerald-200/70 bg-emerald-50 text-emerald-700",
+        warning: "border-amber-200/70 bg-amber-50 text-amber-800",
+        danger: "border-red-200/70 bg-red-50 text-red-700",
+        info: "border-neutral-200 bg-white text-neutral-700",
+        violet: "border-neutral-300 bg-neutral-50 text-neutral-800",
         outline: "border-border text-foreground",
       },
     },
@@ -109,25 +109,25 @@ export function Badge({ className, variant, ...props }: React.HTMLAttributes<HTM
 /* ------------------------------- Table ------------------------------ */
 export function Table({ className, ...props }: React.HTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="relative w-full overflow-x-auto rounded-xl">
+    <div className="relative w-full overflow-x-auto rounded-lg">
       <table className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
   );
 }
 export function THead({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn("bg-slate-50/80 [&_tr]:border-b", className)} {...props} />;
+  return <thead className={cn("bg-neutral-50 [&_tr]:border-b", className)} {...props} />;
 }
 export function TBody({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
   return <tbody className={cn("[&_tr:last-child]:border-0", className)} {...props} />;
 }
 export function TR({ className, ...props }: React.HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={cn("border-b border-slate-100 transition-colors hover:bg-slate-50/80", className)} {...props} />;
+  return <tr className={cn("border-b border-neutral-100 transition-colors hover:bg-neutral-50", className)} {...props} />;
 }
 export function TH({ className, ...props }: React.ThHTMLAttributes<HTMLTableCellElement>) {
   return (
     <th
       className={cn(
-        "h-10 px-3 text-left align-middle text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap",
+        "h-9 px-3 text-left align-middle text-xs font-medium text-neutral-500 whitespace-nowrap",
         className,
       )}
       {...props}
@@ -143,7 +143,7 @@ export function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivEl
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-xl bg-slate-100 after:absolute after:inset-0 after:animate-shimmer",
+        "relative overflow-hidden rounded-md bg-neutral-100 after:absolute after:inset-0 after:animate-shimmer",
         className,
       )}
       {...props}
@@ -153,5 +153,5 @@ export function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivEl
 
 /* ----------------------------- Separator ---------------------------- */
 export function Separator({ className }: { className?: string }) {
-  return <div role="separator" className={cn("h-px w-full bg-gradient-to-r from-transparent via-border to-transparent", className)} />;
+  return <div role="separator" className={cn("h-px w-full bg-border", className)} />;
 }

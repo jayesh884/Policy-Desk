@@ -68,7 +68,7 @@ export default async function BenefitsPage({
               <t.icon className="h-5 w-5" />
             </span>
             <span className="min-w-0">
-              <span className="tabular block truncate text-lg font-bold leading-tight text-slate-900">{t.value}</span>
+              <span className="tabular block truncate text-lg font-semibold leading-tight text-slate-900">{t.value}</span>
               <span className="block text-xs leading-tight text-slate-500">{t.label}</span>
             </span>
           </Card>
@@ -110,7 +110,7 @@ export default async function BenefitsPage({
                         r.kind === "sb" ? "bg-indigo-50 text-indigo-700" : "bg-violet-50 text-violet-700",
                       )}
                     >
-                      <span className="tabular text-sm font-bold">{r.date.slice(8, 10)}</span>
+                      <span className="tabular text-sm font-semibold">{r.date.slice(8, 10)}</span>
                       <span className="text-[9px] font-semibold uppercase">
                         {new Intl.DateTimeFormat("en-IN", { month: "short", timeZone: "UTC" }).format(new Date(`${r.date}T00:00:00Z`))} {r.date.slice(2, 4)}
                       </span>
@@ -145,7 +145,7 @@ export default async function BenefitsPage({
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-3 sm:justify-end">
-                      <span className="tabular text-base font-bold text-slate-900">{r.amount ? formatINR(r.amount, true) : "—"}</span>
+                      <span className="tabular text-base font-semibold text-slate-900">{r.amount ? formatINR(r.amount, true) : "—"}</span>
                       {r.mobile && <BenefitSendButton b={{ kind: r.kind, name, policy_number: r.policy_number, date: r.date, amount: r.amount }} mobile={r.mobile} />}
                     </div>
                   </li>

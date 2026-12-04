@@ -11,6 +11,7 @@ import { nextFupMonth, normalizeMobile, normalizePolicyNumber } from "@/lib/util
 import type { PortalErrorKey, PortalRequestErrorKey } from "@/lib/i18n/portal";
 import { revalidatePath } from "next/cache";
 import { addMonths, currentMonthIso } from "@/lib/utils/format";
+import { hasPremiumDue } from "@/lib/utils/policy-status";
 
 export type PortalState = { error?: PortalErrorKey };
 
@@ -157,11 +158,13 @@ export async function submitFupRequestAction(input: {
   const svc = createServiceClient();
   const { data: p } = await svc
     .from("policies")
-    .select("id, customer_id, policy_number, first_unpaid_premium, payment_mode")
+    .select("id, customer_id, policy_number, first_unpaid_premium, payment_mode, date_of_commencement, premium_paying_term, maturity_date, policy_status, manual_status")
     .eq("id", parsed.data.policyId)
     .eq("customer_id", session.customerId) // only the customer's own policy
     .maybeSingle();
   if (!p) return { ok: false, error: "errGeneric" };
+  // All premiums paid / matured / marked: nothing to report.
+  if (!hasPremiumDue(p)) return { ok: false, error: "errCannotUpdate" };
   // The new F.U.P. is computed on the server from the payment mode — never taken from the client.
   const from = p.first_unpaid_premium as string | null;
   const to = nextFupMonth(from, p.payment_mode);

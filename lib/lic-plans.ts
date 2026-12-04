@@ -130,3 +130,13 @@ export function planInfo(p: { plan_number?: string | null; plan_term_premium_ter
 export function planName(p: { plan_number?: string | null; plan_term_premium_term?: string | null }): string | null {
   return planInfo(p)?.name ?? null;
 }
+
+/** Plan choices for a new proposal: each plan name once (latest 7xx series number when known), A–Z. */
+export function planChoices(): { name: string; no: string }[] {
+  const pick = new Map<string, string>();
+  for (const [no, p] of Object.entries(PLANS)) {
+    const cur = pick.get(p.name);
+    if (!cur || (no.startsWith("7") && !cur.startsWith("7"))) pick.set(p.name, no);
+  }
+  return [...pick].map(([name, no]) => ({ name, no })).sort((a, b) => a.name.localeCompare(b.name));
+}

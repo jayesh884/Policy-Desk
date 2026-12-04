@@ -15,17 +15,17 @@ export function ImpactSummary({ impact, importType }: { impact: ImportImpact; im
   ].filter((i) => !i.hide);
 
   return (
-    <section className="mb-4 rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/70 via-white to-sky-50/60 p-4 sm:p-5">
+    <section className="mb-4 rounded-xl border border-neutral-200 bg-neutral-50 p-4 sm:p-5">
       <h2 className="text-[15px] font-semibold text-slate-900">Summary — what “Apply import” will do</h2>
       <p className="mt-0.5 text-sm text-slate-500">Nothing has been saved yet. Review the records below, then apply.</p>
       <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
         {items.map((i) => (
-          <div key={i.label} className="flex min-w-0 items-center gap-3 rounded-xl border border-white bg-white/90 p-3 shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+          <div key={i.label} className="flex min-w-0 items-center gap-3 rounded-xl border border-white bg-white/90 p-3 shadow-[0_1px_2px_rgb(0_0_0/0.04)]">
             <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1", i.tone)}>
               <i.icon className="h-[18px] w-[18px]" />
             </span>
             <span className="min-w-0">
-              <span className="tabular block text-xl font-bold leading-none text-slate-900">{i.value}</span>
+              <span className="tabular block text-xl font-semibold leading-none text-slate-900">{i.value}</span>
               <span className="mt-1 block text-[11.5px] leading-tight text-slate-500">{i.label}</span>
             </span>
           </div>

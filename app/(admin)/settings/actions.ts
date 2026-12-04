@@ -58,3 +58,39 @@ export async function changePasswordAction(password: string): Promise<ActionResu
     return { ok: false, error: (e as Error).message };
   }
 }
+
+/** Agent details printed on lead PDFs (single row). */
+export async function saveAgentSettingsAction(raw: {
+  agent_name: string;
+  agent_code: string;
+  branch: string;
+  licence_no: string;
+  licence_expiry: string;
+  mobile: string;
+}): Promise<ActionResult> {
+  const t = (v: string, max: number) => (v ?? "").trim().slice(0, max) || null;
+  const mobile = (raw.mobile ?? "").replace(/\D/g, "");
+  if (mobile && !/^[6-9]\d{9}$/.test(mobile)) return { ok: false, error: "Enter a valid 10-digit mobile number" };
+  if (raw.licence_expiry && !/^\d{4}-\d{2}-\d{2}$/.test(raw.licence_expiry)) return { ok: false, error: "Enter a valid licence expiry date" };
+  try {
+    const ctx = await requireAdminAction();
+    const row = {
+      id: true,
+      agent_name: t(raw.agent_name, 120),
+      agent_code: t(raw.agent_code, 30)?.toUpperCase() ?? null,
+      branch: t(raw.branch, 120),
+      licence_no: t(raw.licence_no, 40)?.toUpperCase() ?? null,
+      licence_expiry: raw.licence_expiry || null,
+      mobile: mobile || null,
+      updated_at: new Date().toISOString(),
+      updated_by: ctx.userId,
+    };
+    const { error } = await ctx.supabase.from("agent_settings").upsert(row, { onConflict: "id" });
+    if (error) return { ok: false, error: error.message };
+    await writeAudit(ctx, "settings.agent_details", "settings", null, { agent_code: row.agent_code, branch: row.branch });
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}

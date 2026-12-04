@@ -104,9 +104,9 @@ export function SelectionBarShell({ count, onClear, children }: { count: number;
       {/* Room under the list so the bar never covers the last rows. */}
       <div className="h-20" aria-hidden />
       <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-3xl md:bottom-5">
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white p-2.5 shadow-[0_18px_50px_-12px_rgb(30_27_75/0.45)] ring-1 ring-indigo-200">
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white p-2.5 shadow-[0_18px_50px_-12px_rgb(0_0_0/0.45)] ring-1 ring-indigo-200">
           <span className="inline-flex items-center gap-2 px-1.5 text-sm font-semibold text-slate-800">
-            <span className="tabular flex h-7 min-w-7 items-center justify-center rounded-full bg-indigo-600 px-2 text-xs font-bold text-white">{count}</span>
+            <span className="tabular flex h-7 min-w-7 items-center justify-center rounded-full bg-indigo-600 px-2 text-xs font-semibold text-white">{count}</span>
             selected
           </span>
           <div className="ml-auto flex flex-wrap gap-1.5">

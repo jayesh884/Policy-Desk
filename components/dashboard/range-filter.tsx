@@ -55,7 +55,7 @@ export function DashboardRangeFilter() {
   return (
     <div
       className={cn(
-        "mb-4 rounded-2xl border bg-white p-3 shadow-[0_1px_2px_rgb(15_23_42/0.04)] sm:p-4",
+        "mb-4 rounded-2xl border bg-white p-3 shadow-[0_1px_2px_rgb(0_0_0/0.04)] sm:p-4",
         active ? "border-indigo-200 ring-2 ring-indigo-100" : "border-slate-200/80",
       )}
     >

@@ -2,13 +2,17 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/primitives";
 import { PageHeader } from "@/components/ui/misc";
 import { AgencyCodes, ProfileForm } from "@/components/settings/settings-forms";
+import { AgentDetailsForm } from "@/components/settings/agent-details-form";
 import { AGENT, formatPhone } from "@/lib/agent-profile";
 
 export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const { supabase, fullName, email } = await requireAdmin();
-  const { data: codes } = await supabase.from("agency_codes").select("code, label, is_active").order("code");
+  const [{ data: codes }, { data: agent }] = await Promise.all([
+    supabase.from("agency_codes").select("code, label, is_active").order("code"),
+    supabase.from("agent_settings").select("agent_name, agent_code, branch, licence_no, licence_expiry, mobile").maybeSingle(),
+  ]);
 
   return (
     <>
@@ -31,6 +35,24 @@ export default async function SettingsPage() {
           </CardHeader>
           <CardContent>
             <ProfileForm name={fullName} email={email} />
+          </CardContent>
+        </Card>
+        <Card className="xl:col-span-2">
+          <CardHeader>
+            <CardTitle>Agent details for lead PDFs</CardTitle>
+            <CardDescription>Saved once and printed on every “Create New Lead” PDF.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <AgentDetailsForm
+              initial={{
+                agent_name: agent?.agent_name ?? AGENT.name,
+                agent_code: agent?.agent_code ?? (codes?.[0]?.code as string | undefined) ?? "",
+                branch: agent?.branch ?? "",
+                licence_no: agent?.licence_no ?? "",
+                licence_expiry: agent?.licence_expiry ?? "",
+                mobile: agent?.mobile ?? AGENT.phones[0],
+              }}
+            />
           </CardContent>
         </Card>
         <Card>

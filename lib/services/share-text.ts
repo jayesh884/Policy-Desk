@@ -1,7 +1,8 @@
 import { formatDate, formatINR, formatMonth } from "@/lib/utils/format";
+import type { PolicyValues } from "@/lib/policy-values";
 import { dueDateFromFup } from "@/lib/utils/normalize";
 import { AGENT, formatPhone } from "@/lib/agent-profile";
-import { MANUAL_STATUSES } from "@/lib/utils/policy-status";
+import { MANUAL_STATUSES, policyStatus } from "@/lib/utils/policy-status";
 
 const SIGNATURE = ["", `— *${AGENT.name}*, ${AGENT.designation}`, `${AGENT.phones.map(formatPhone).join(" / ")}`, AGENT.email];
 
@@ -21,6 +22,8 @@ export interface SharePolicy {
   manual_status?: string | null;
   nominee_name?: string | null;
   nominee_relation?: string | null;
+  /** Maturity / bonus / surrender / loan values to print (PDF only). */
+  values?: PolicyValues;
 }
 
 export interface ShareCustomer {
@@ -37,8 +40,8 @@ function policyLines(p: SharePolicy, index?: number): string[] {
   const due = dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement);
   const fup = p.manual_status
     ? `${MANUAL_STATUSES[p.manual_status]?.label ?? "Closed"} (no premium due)`
-    : p.policy_status === "No premium due" && !p.first_unpaid_premium
-      ? "No premium due"
+    : (p.policy_status === "No premium due" && !p.first_unpaid_premium) || policyStatus(p).code === "FULLY_PAID"
+      ? "All premiums paid (no premium due)"
       : `${formatMonth(p.first_unpaid_premium)}${due ? ` (due ${formatDate(due)})` : ""}`;
   return [
     `${head}*Policy No: ${p.policy_number}*`,

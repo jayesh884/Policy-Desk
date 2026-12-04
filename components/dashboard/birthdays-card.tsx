@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Cake, MessageCircle, PartyPopper } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/primitives";
+import { PanelBar, PanelTitle } from "@/components/dashboard/kpi";
 import { EmptyState } from "@/components/ui/misc";
 import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/format";
@@ -44,11 +45,14 @@ export function BirthdaysCard({ birthdays }: { birthdays: Birthday[] }) {
   const list = birthdays.filter((b) => b.days_left <= max);
 
   return (
-    <Card>
+    <Card className="overflow-hidden">
+      <PanelBar tone="pink" />
       <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
         <div className="min-w-0">
-          <CardTitle className="flex items-center gap-2">
-            <Cake className="h-[18px] w-[18px] text-pink-500" /> Upcoming birthdays
+          <CardTitle>
+            <PanelTitle icon={Cake} tone="pink">
+              Upcoming birthdays
+            </PanelTitle>
           </CardTitle>
           <CardDescription>
             {todayCount ? `${todayCount} today · ` : ""}
@@ -84,7 +88,7 @@ export function BirthdaysCard({ birthdays }: { birthdays: Birthday[] }) {
                     b.days_left === 0 ? "bg-pink-500 text-white" : "bg-pink-50 text-pink-700",
                   )}
                 >
-                  <span className="tabular text-sm font-bold">{b.next_birthday.slice(8, 10)}</span>
+                  <span className="tabular text-sm font-semibold">{b.next_birthday.slice(8, 10)}</span>
                   <span className="text-[9px] font-semibold uppercase">
                     {new Intl.DateTimeFormat("en-IN", { month: "short", timeZone: "UTC" }).format(new Date(`${b.next_birthday}T00:00:00Z`))}
                   </span>
@@ -103,7 +107,7 @@ export function BirthdaysCard({ birthdays }: { birthdays: Birthday[] }) {
                   </p>
                 </Link>
                 <span className="shrink-0 text-right">
-                  <span className="tabular block text-sm font-bold text-slate-900">{b.turning} yrs</span>
+                  <span className="tabular block text-sm font-semibold text-slate-900">{b.turning} yrs</span>
                   <span className="block text-[11px] text-muted-foreground">turning</span>
                 </span>
                 {b.mobile_number ? (

@@ -17,12 +17,16 @@ import { FupRequestActions } from "@/components/policies/fup-request-actions";
 import { RevertFupButton } from "@/components/policies/revert-fup-button";
 import { PolicyStatusBadge } from "@/components/policies/policy-status-badge";
 import { planName } from "@/lib/lic-plans";
-import { MANUAL_STATUSES, todayIst } from "@/lib/utils/policy-status";
+import { MANUAL_STATUSES, policyStatus, todayIst } from "@/lib/utils/policy-status";
 import { ManualStatusButton } from "@/components/policies/manual-status-dialog";
 import { cn } from "@/lib/utils/cn";
 import { policyShareText, whatsappLink } from "@/lib/services/share-text";
 import { CopyButton } from "@/components/copy-button";
 import { PremiumCalendar } from "@/components/policies/premium-calendar";
+import { PolicyValuesCard } from "@/components/policies/policy-values-card";
+import { HeightWeightCard } from "@/components/policies/height-weight-card";
+import { VALUE_POLICY_COLS, currentValues, pdfExtras, type ValuePolicyFields } from "@/lib/policy-values";
+import { loadValueEntries } from "@/lib/services/policy-values-data";
 
 export const metadata = { title: "Policy" };
 
@@ -71,12 +75,23 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
   const sbTotal = sb.reduce((a, s) => a + Number(s.amount), 0);
   const sbReceived = sb.filter((s) => s.due_date < today);
 
+  // Maturity / bonus / surrender / loan: this policy's entries, plus the customer's other policies for the PDF dialog.
+  const { data: siblings } = p.customer_id
+    ? await supabase.from("policies").select(`id, ${VALUE_POLICY_COLS}`).eq("customer_id", p.customer_id)
+    : { data: [] };
+  const statementPolicies = (siblings ?? []) as unknown as (ValuePolicyFields & { id: string })[];
+  const valueEntries = await loadValueEntries(supabase, [...new Set([p.id as string, ...statementPolicies.map((s) => s.id)])]);
+  const ownEntries = valueEntries.filter((e) => e.policy_id === p.id);
+  const maturityNow = currentValues(p, ownEntries).MATURITY ?? null;
+
   const customer = p.customers as { id: string; full_name: string; date_of_birth: string | null; mobile_number: string | null; address: string | null } | null;
   const nextDue = dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement);
   const matured = !!p.maturity_date && p.maturity_date <= today;
   // Surrendered / FP cheque dishonour / death claim / closed, marked by the agent.
   const marked = p.manual_status ? MANUAL_STATUSES[p.manual_status as string] ?? null : null;
-  const noDue = matured || !!marked;
+  // Premium paying term complete (F.U.P. reached D.O.C. + PPT) or single premium.
+  const fullyPaid = !matured && !marked && policyStatus(p, today).code === "FULLY_PAID";
+  const noDue = matured || !!marked || fullyPaid;
 
   return (
     <>
@@ -92,12 +107,13 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
         actions={
           <>
             {!noDue && <UpdateFupButton policyId={p.id} fup={p.first_unpaid_premium} mode={p.payment_mode} doc={p.date_of_commencement} />}
-            {!noDue && <RevertFupButton policyId={p.id} fup={p.first_unpaid_premium} />}
+            {(!noDue || fullyPaid) && <RevertFupButton policyId={p.id} fup={p.first_unpaid_premium} />}
             <ManualStatusButton policyId={p.id} current={p.manual_status} note={p.manual_status_note} />
             <ShareActions
               text={policyShareText(p)}
               whatsappHref={whatsappLink(policyShareText(p), (p.customers as { mobile_number?: string | null } | null)?.mobile_number)}
               pdfHref={customer ? `/customers/${customer.id}/export` : undefined}
+              pdfExtras={pdfExtras(statementPolicies, valueEntries)}
             />
             <LinkCustomerDialog policyId={p.id} holderName={p.policyholder_name} linked={!!customer} />
             <Button variant="outline" asChild>
@@ -123,8 +139,8 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
       )}
 
       {pendingReq?.status === "APPLIED" && pendingReq.to_fup === p.first_unpaid_premium && (
-        <Card className="mb-4 flex flex-col gap-3 border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 sm:flex-row sm:items-center">
-          <BellRing className="h-5 w-5 shrink-0 text-sky-600" />
+        <Card className="mb-4 flex flex-col gap-3 border-blue-200 bg-blue-50 p-4 text-sm text-blue-900 sm:flex-row sm:items-center">
+          <BellRing className="h-5 w-5 shrink-0 text-blue-600" />
           <span className="flex-1">
             The customer marked this premium paid on the portal on {formatDateTime(pendingReq.created_at)}
             {pendingReq.payment_date ? ` (payment date ${formatDate(pendingReq.payment_date)})` : ""}
@@ -157,36 +173,49 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
 
       {/* Summary strip */}
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-2xl bg-gradient-to-br from-indigo-500 to-indigo-600 p-4 text-white shadow-[0_14px_30px_-16px_rgb(79_70_229/0.7)]">
-          <p className="text-xs font-medium text-indigo-100">Sum assured</p>
-          <p className="tabular mt-1 text-xl font-bold">{formatINR(p.sum_assured, true)}</p>
-          <p className="mt-0.5 truncate text-xs text-indigo-100">{planName(p) ?? `Plan ${p.plan_term_premium_term ?? "—"}`}</p>
+        <div className="relative overflow-hidden rounded-xl p-4 text-white shadow-[0_10px_24px_-14px_rgb(0_0_0/0.45)] bg-gradient-to-br from-blue-500 to-blue-600">
+          <ShieldCheck aria-hidden className="absolute -right-3 -top-3 h-20 w-20 opacity-15" />
+          <p className="relative text-xs font-medium text-white/85">Sum assured</p>
+          <p className="tabular relative mt-1.5 text-xl font-semibold tracking-[-0.02em] sm:text-2xl">{formatINR(p.sum_assured, true)}</p>
+          <p className="relative mt-0.5 truncate text-xs text-white/80">{planName(p) ?? `Plan ${p.plan_term_premium_term ?? "—"}`}</p>
         </div>
-        <div className="rounded-2xl bg-gradient-to-br from-sky-500 to-cyan-500 p-4 text-white shadow-[0_14px_30px_-16px_rgb(14_165_233/0.7)]">
-          <p className="text-xs font-medium text-sky-50">Premium</p>
-          <p className="tabular mt-1 text-xl font-bold">{formatINR(p.premium_amount)}</p>
-          <p className="mt-0.5 text-xs text-sky-50">{p.payment_mode ?? "Mode not set"}</p>
+        <div className="relative overflow-hidden rounded-xl p-4 text-white shadow-[0_10px_24px_-14px_rgb(0_0_0/0.45)] bg-gradient-to-br from-emerald-500 to-teal-600">
+          <ReceiptIndianRupee aria-hidden className="absolute -right-3 -top-3 h-20 w-20 opacity-15" />
+          <p className="relative text-xs font-medium text-white/85">Premium</p>
+          <p className="tabular relative mt-1.5 text-xl font-semibold tracking-[-0.02em] sm:text-2xl">{formatINR(p.premium_amount)}</p>
+          <p className="relative mt-0.5 text-xs text-white/80">{p.payment_mode ?? "Mode not set"}</p>
         </div>
         {marked ? (
-          <div className="rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 p-4 text-white shadow-[0_14px_30px_-16px_rgb(220_38_38/0.7)]">
-            <p className="text-xs font-medium text-red-100">Policy marked</p>
-            <p className="mt-1 text-xl font-bold">{marked.label}</p>
-            <p className="mt-0.5 text-xs text-red-100">No premium due</p>
+          <div className="relative overflow-hidden rounded-xl p-4 text-white shadow-[0_10px_24px_-14px_rgb(0_0_0/0.45)] bg-gradient-to-br from-red-500 to-rose-600">
+            <Flag aria-hidden className="absolute -right-3 -top-3 h-20 w-20 opacity-15" />
+            <p className="relative text-xs font-medium text-white/85">Policy marked</p>
+            <p className="relative mt-1.5 text-xl font-semibold tracking-[-0.02em] sm:text-2xl">{marked.label}</p>
+            <p className="relative mt-0.5 text-xs text-white/80">No premium due</p>
+          </div>
+        ) : fullyPaid ? (
+          <div className="relative overflow-hidden rounded-xl p-4 text-white shadow-[0_10px_24px_-14px_rgb(0_0_0/0.45)] bg-gradient-to-br from-emerald-500 to-teal-600">
+            <ShieldCheck aria-hidden className="absolute -right-3 -top-3 h-20 w-20 opacity-15" />
+            <p className="relative text-xs font-medium text-white/85">Premiums</p>
+            <p className="relative mt-1.5 text-xl font-semibold tracking-[-0.02em] sm:text-2xl">All paid</p>
+            <p className="relative mt-0.5 text-xs text-white/80">Last F.U.P. {formatMonth(p.first_unpaid_premium)} · no premium due</p>
           </div>
         ) : matured ? (
-          <div className="rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-500 p-4 text-white shadow-[0_14px_30px_-16px_rgb(139_92_246/0.7)]">
-            <p className="text-xs font-medium text-violet-100">Matured on</p>
-            <p className="tabular mt-1 text-xl font-bold">{formatDate(p.maturity_date)}</p>
-            <p className="mt-0.5 text-xs text-violet-100">No premium due</p>
+          <div className="relative overflow-hidden rounded-xl p-4 text-white shadow-[0_10px_24px_-14px_rgb(0_0_0/0.45)] bg-gradient-to-br from-teal-500 to-emerald-600">
+            <PartyPopper aria-hidden className="absolute -right-3 -top-3 h-20 w-20 opacity-15" />
+            <p className="relative text-xs font-medium text-white/85">Matured on</p>
+            <p className="tabular relative mt-1.5 text-xl font-semibold tracking-[-0.02em] sm:text-2xl">{formatDate(p.maturity_date)}</p>
+            <p className="relative mt-0.5 text-xs text-white/80">No premium due</p>
           </div>
         ) : (
-          <div className="rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 p-4 text-white shadow-[0_14px_30px_-16px_rgb(245_158_11/0.7)]">
-            <p className="text-xs font-medium text-amber-50">Next due</p>
-            <p className="tabular mt-1 text-xl font-bold">{nextDue ? formatDate(nextDue) : "—"}</p>
-            <p className="mt-0.5 text-xs text-amber-50">F.U.P. {formatMonth(p.first_unpaid_premium)}</p>
+          <div className="relative overflow-hidden rounded-xl p-4 text-white shadow-[0_10px_24px_-14px_rgb(0_0_0/0.45)] bg-gradient-to-br from-amber-500 to-orange-500">
+            <CalendarClock aria-hidden className="absolute -right-3 -top-3 h-20 w-20 opacity-15" />
+            <p className="relative text-xs font-medium text-white/85">Next due</p>
+            <p className="tabular relative mt-1.5 text-xl font-semibold tracking-[-0.02em] sm:text-2xl">{nextDue ? formatDate(nextDue) : "—"}</p>
+            <p className="relative mt-0.5 text-xs text-white/80">F.U.P. {formatMonth(p.first_unpaid_premium)}</p>
           </div>
         )}
-        <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80">
+        <div className="relative overflow-hidden rounded-xl border border-neutral-200 bg-white p-4">
+          <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-500" />
           <p className="text-xs font-medium text-slate-500">Policy status</p>
           <div className="mt-1.5">
             <PolicyStatusBadge policy={p} />
@@ -199,15 +228,15 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
         <Card className="xl:col-span-2">
           <CardHeader>
             <CardTitle className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-blue-100">
                 <ScrollText className="h-4 w-4" />
               </span>
               Policy details
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <section className="rounded-xl bg-indigo-50/50 p-4 ring-1 ring-indigo-100">
-              <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-indigo-700">
+            <section className="rounded-xl bg-blue-50/60 p-4 ring-1 ring-blue-100">
+              <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-blue-700">
                 <UserRound className="h-3.5 w-3.5" /> Customer
               </p>
               <dl className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-3">
@@ -235,8 +264,8 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
               </dl>
             </section>
 
-            <section className="rounded-xl bg-sky-50/50 p-4 ring-1 ring-sky-100">
-              <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-sky-700">
+            <section className="rounded-xl bg-teal-50/60 p-4 ring-1 ring-teal-100">
+              <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-teal-700">
                 <FileText className="h-3.5 w-3.5" /> Plan
               </p>
               <dl className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-3">
@@ -254,7 +283,7 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
               </dl>
             </section>
 
-            <section className="rounded-xl bg-emerald-50/40 p-4 ring-1 ring-emerald-100">
+            <section className="rounded-xl bg-emerald-50/60 p-4 ring-1 ring-emerald-100">
               <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-emerald-700">
                 <ShieldCheck className="h-3.5 w-3.5" /> Status
               </p>
@@ -276,13 +305,13 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600 ring-1 ring-amber-100">
                 <CalendarClock className="h-4 w-4" />
               </span>
               Premium due
             </CardTitle>
             <CardDescription>
-              {marked ? `Marked ${marked.label.toLowerCase()}` : matured ? "This policy has matured" : "Based on stored F.U.P. and latest LIC due list"}
+              {marked ? `Marked ${marked.label.toLowerCase()}` : matured ? "This policy has matured" : fullyPaid ? "Premium paying term complete" : "Based on stored F.U.P. and latest LIC due list"}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -295,12 +324,22 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
                   No premium is due.{p.first_unpaid_premium ? ` Last F.U.P. on record: ${formatMonth(p.first_unpaid_premium)}.` : ""}
                 </p>
               </div>
+            ) : fullyPaid ? (
+              <div className="rounded-xl bg-emerald-50 p-4 ring-1 ring-emerald-200">
+                <p className="flex items-center gap-2 font-semibold text-emerald-800">
+                  <ShieldCheck className="h-5 w-5" /> All premiums paid
+                </p>
+                <p className="mt-1 text-sm text-emerald-700">
+                  The premium paying term is complete (F.U.P. {formatMonth(p.first_unpaid_premium)}). No premium is due; the policy stays in force
+                  {p.maturity_date ? ` till maturity on ${formatDate(p.maturity_date)}` : ""}.
+                </p>
+              </div>
             ) : matured ? (
-              <div className="rounded-xl bg-gradient-to-br from-violet-50 to-fuchsia-50 p-4 ring-1 ring-violet-200">
-                <p className="flex items-center gap-2 font-semibold text-violet-800">
+              <div className="rounded-xl bg-teal-50 p-4 ring-1 ring-teal-200">
+                <p className="flex items-center gap-2 font-semibold text-teal-800">
                   <PartyPopper className="h-5 w-5" /> Matured on {formatDate(p.maturity_date)}
                 </p>
-                <p className="mt-1 text-sm text-violet-700">No premium is due any more. Maturity benefit is payable as per the policy terms.</p>
+                <p className="mt-1 text-sm text-teal-700">No premium is due any more. Maturity benefit is payable as per the policy terms.</p>
               </div>
             ) : (
               <>
@@ -348,13 +387,16 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
       <Card className="mt-4">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Gift className="h-4 w-4 text-indigo-600" /> Benefits & nominee
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600 ring-1 ring-rose-100">
+              <Gift className="h-4 w-4" />
+            </span>
+            Benefits & nominee
           </CardTitle>
           {p.details_synced_at && <CardDescription>From the agent app (LIC data), updated {formatDateTime(p.details_synced_at)}</CardDescription>}
         </CardHeader>
         <CardContent>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4">
-            <Field label="Maturity amount (approx.)">{p.maturity_amount !== null && Number(p.maturity_amount) > 0 ? formatINR(p.maturity_amount, true) : "—"}</Field>
+            <Field label="Maturity amount (approx.)">{maturityNow ? formatINR(maturityNow.amount, true) : "—"}</Field>
             <Field label="Maturity date">{formatDate(p.maturity_date)}</Field>
             {p.age100_benefit !== null && <Field label="On age 100">{formatINR(p.age100_benefit, true)}</Field>}
             <Field label="Last premium due">{formatDate(p.last_premium_date)}</Field>
@@ -388,7 +430,7 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
                     title={`Installment ${s.installment_no}: ${formatINR(s.amount, true)}${s.due_date < today ? " · received" : ""}`}
                     className={cn(
                       "tabular rounded-md px-2 py-1 text-xs ring-1",
-                      s.due_date < today ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : s === nextSb ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200",
+                      s.due_date < today ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : s === nextSb ? "bg-blue-600 text-white ring-blue-600" : "bg-white text-slate-600 ring-slate-200",
                     )}
                   >
                     {s.due_date < today ? "✓ " : ""}
@@ -402,10 +444,27 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
         </CardContent>
       </Card>
 
+      <HeightWeightCard
+        policyId={p.id}
+        height={p.height_cm === null || p.height_cm === undefined ? null : Number(p.height_cm)}
+        weight={p.weight_kg === null || p.weight_kg === undefined ? null : Number(p.weight_kg)}
+      />
+
+      <PolicyValuesCard
+        policyId={p.id}
+        entries={ownEntries}
+        shown={{ MATURITY: !!p.show_maturity, BONUS: !!p.show_bonus, SURRENDER: !!p.show_surrender, LOAN: !!p.show_loan }}
+        importedMaturity={p.maturity_amount === null ? null : Number(p.maturity_amount)}
+        loanClosedOn={p.loan_closed_on ?? null}
+      />
+
       <Card className="mt-4">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <History className="h-4 w-4" /> Update history
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg ring-1 bg-pink-50 text-pink-600 ring-pink-100">
+              <History className="h-4 w-4" />
+            </span>
+            Update history
           </CardTitle>
           <CardDescription>Every change with its source and reason</CardDescription>
         </CardHeader>
@@ -451,7 +510,10 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <FileText className="h-4 w-4" /> Premium due lists
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg ring-1 bg-orange-50 text-orange-600 ring-orange-100">
+              <FileText className="h-4 w-4" />
+            </span>
+            Premium due lists
             </CardTitle>
           </CardHeader>
           <CardContent className="px-0 md:px-0">
@@ -491,7 +553,10 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <ReceiptIndianRupee className="h-4 w-4" /> Commission entries
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg ring-1 bg-emerald-50 text-emerald-600 ring-emerald-100">
+              <ReceiptIndianRupee className="h-4 w-4" />
+            </span>
+            Commission entries
             </CardTitle>
             <CardDescription>Commission for a DueDt means that premium is paid; F.U.P. moves to the next installment.</CardDescription>
           </CardHeader>

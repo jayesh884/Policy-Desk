@@ -127,7 +127,7 @@ async function exportPolicies(formatParam: string | undefined, sp: Record<string
     const nextSb = sb.find((s) => s.due_date >= today);
     const marked = p.manual_status ? MANUAL_STATUSES[String(p.manual_status)] : undefined;
     const noPremium = p.policy_status === "No premium due" && !p.first_unpaid_premium;
-    const due = p.first_unpaid_premium && !marked && st.code !== "MATURED" ? dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement) : null;
+    const due = p.first_unpaid_premium && !marked && st.code !== "MATURED" && st.code !== "FULLY_PAID" ? dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement) : null;
     return {
       "S.No": i + 1,
       "Policy No.": p.policy_number,

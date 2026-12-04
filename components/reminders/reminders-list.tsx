@@ -180,7 +180,7 @@ export function RemindersList({ rows, currentMonth, round }: { rows: ReminderRow
                   <span
                     aria-hidden
                     className={cn(
-                      "mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-bold",
+                      "mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold",
                       done ? "bg-emerald-100 text-emerald-700" : overdue ? "bg-rose-100 text-rose-700" : "bg-indigo-100 text-indigo-700",
                     )}
                   >
@@ -246,7 +246,7 @@ export function RemindersList({ rows, currentMonth, round }: { rows: ReminderRow
                   ) : (
                     <Button
                       onClick={() => sendReminder(r)}
-                      className="h-10 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-sm shadow-emerald-200 hover:from-emerald-700 hover:to-emerald-600 sm:h-8 sm:min-w-[118px] sm:text-xs"
+                      className="h-10 bg-emerald-600 text-white hover:bg-emerald-700 sm:h-8 sm:min-w-[118px] sm:text-xs"
                     >
                       <MessageCircle /> {log.length ? `Send ${ordinal(log.length + 1)} reminder` : "Send on WhatsApp"}
                     </Button>

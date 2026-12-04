@@ -63,6 +63,8 @@ export default async function RemindersPage({
     // Matured policies have no premium left to remind about.
     .or(`maturity_date.is.null,maturity_date.gt.${todayIst()}`)
     .is("manual_status", null)
+    // Fully paid (premium paying term over): nothing left to remind about.
+    .eq("premiums_complete", false)
     .order("first_unpaid_premium", { ascending: true })
     .order("date_of_commencement", { ascending: true })
     .limit(2000);
@@ -197,7 +199,7 @@ export default async function RemindersPage({
               <t.icon className="h-5 w-5" />
             </span>
             <span className="min-w-0">
-              <span className="tabular block text-xl font-bold leading-tight text-slate-900">{t.value}</span>
+              <span className="tabular block text-xl font-semibold leading-tight text-slate-900">{t.value}</span>
               <span className="block text-xs leading-tight text-slate-500">{t.label}</span>
             </span>
           </Card>

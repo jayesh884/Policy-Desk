@@ -284,11 +284,13 @@ export async function markPremiumPaidAction(policyId: string, expectedFup: strin
     const ctx = await requireAdminAction();
     const { data: p } = await ctx.supabase
       .from("policies")
-      .select("id, customer_id, policy_number, first_unpaid_premium, payment_mode")
+      .select("id, customer_id, policy_number, first_unpaid_premium, payment_mode, date_of_commencement, premium_paying_term, maturity_date, policy_status, manual_status")
       .eq("id", policyId)
       .maybeSingle();
     if (!p) return { ok: false, error: "Policy not found" };
     if (!p.first_unpaid_premium) return { ok: false, error: "This policy has no F.U.P. to update." };
+    const { hasPremiumDue } = await import("@/lib/utils/policy-status");
+    if (!hasPremiumDue(p)) return { ok: false, error: "No premium is due on this policy (all premiums paid, matured or marked)." };
     if (p.first_unpaid_premium !== expectedFup) return { ok: false, error: "F.U.P. changed in the meantime. Refresh the page and try again." };
     const next = nextFupMonth(p.first_unpaid_premium, p.payment_mode);
     if (!next) return { ok: false, error: "Set the payment mode (Monthly / Quarterly / Half-Yearly / Yearly) before updating F.U.P." };

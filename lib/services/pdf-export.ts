@@ -7,7 +7,7 @@ import { dueDateFromFup } from "@/lib/utils/normalize";
 import type { ShareCustomer, SharePolicy } from "./share-text";
 import { PDF_ILLUSTRATION } from "@/lib/assets/pdf-illustration";
 import { planName } from "@/lib/lic-plans";
-import { MANUAL_STATUSES, policyStatus, statusText, todayIst, type PolicyStatusCode } from "@/lib/utils/policy-status";
+import { MANUAL_STATUSES, hasPremiumDue, policyStatus, statusText, todayIst, type PolicyStatusCode } from "@/lib/utils/policy-status";
 import { pdfLocale, type PdfLocale } from "@/lib/i18n/pdf";
 import { PdfWriter } from "./pdf-script";
 
@@ -68,8 +68,32 @@ function fupText(p: SharePolicy, L: PdfLocale) {
   if (p.maturity_date && p.maturity_date <= todayIst()) return L.t.matured;
   return p.policy_status === "No premium due" && !p.first_unpaid_premium ? L.t.noPremiumDue : p.first_unpaid_premium ? formatMonth(p.first_unpaid_premium) : "-";
 }
+/** Label/value pairs for the maturity / bonus / surrender / loan values picked for the PDF. */
+function valuePairs(p: SharePolicy, L: PdfLocale): [string, string][] {
+  const v = p.values;
+  if (!v) return [];
+  const T = L.t;
+  const withDate = (amount: number, asOn: string | null) => (asOn ? `${rs(amount)} (${T.asOn(d(asOn))})` : rs(amount));
+  const out: [string, string][] = [];
+  if (v.MATURITY) out.push([T.maturityAmount, withDate(v.MATURITY.amount, v.MATURITY.as_on)]);
+  if (v.BONUS) out.push([T.bonus, withDate(v.BONUS.amount, v.BONUS.as_on)]);
+  if (v.SURRENDER) out.push([T.surrenderValue, withDate(v.SURRENDER.amount, v.SURRENDER.as_on)]);
+  if (v.LOAN) {
+    out.push([T.loanAmount, rs(v.LOAN.amount)], [T.loanDate, d(v.LOAN.loan_date)]);
+    out.push([`${T.loanInterest} (${T.asOn(d(v.LOAN.as_on))})`, rs(v.LOAN.interest_amount ?? 0)]);
+  }
+  return out;
+}
+
+/** Pairs → 4-cell table rows (label, value, label, value). */
+function pairRows(pairs: [string, string][]): string[][] {
+  const rows: string[][] = [];
+  for (let i = 0; i < pairs.length; i += 2) rows.push([...pairs[i], ...(pairs[i + 1] ?? ["", ""])]);
+  return rows;
+}
+
 /** Marked (surrender / death claim / closed …) or matured: no next premium. */
-const noNextDue = (p: SharePolicy) => !!p.manual_status || (!!p.maturity_date && p.maturity_date <= todayIst());
+const noNextDue = (p: SharePolicy) => !hasPremiumDue(p);
 
 /* ───────────────────────────── Letterhead & footer ───────────────────────────── */
 /** Agent letterhead. `light`: pale indigo band with dark text (for list exports that get printed). */
@@ -218,7 +242,8 @@ function policyCards(doc: jsPDF, pw: PdfWriter, L: PdfLocale, policies: SharePol
   const T = L.t;
   let y = startY;
   policies.forEach((p) => {
-    if (y + 52 > pageH - 24) {
+    const extra = valuePairs(p, L);
+    if (y + 52 + Math.ceil(extra.length / 2) * 7 > pageH - 24) {
       doc.addPage();
       y = 36;
     }
@@ -238,7 +263,7 @@ function policyCards(doc: jsPDF, pw: PdfWriter, L: PdfLocale, policies: SharePol
         [T.planTermPpt, planText(p), T.premium, rs(p.premium_amount)],
         [T.doc, d(p.date_of_commencement), T.sumAssured, rs(p.sum_assured)],
         [T.fup, fupText(p, L), T.nextDueDate, due ? d(due) : "-"],
-        [T.maturityDate, d(p.maturity_date), "", ""],
+        ...pairRows([[T.maturityDate, d(p.maturity_date)], ...extra]),
         ...(p.nominee_name ? [[T.nominee, `${p.nominee_name}${p.nominee_relation ? ` (${p.nominee_relation})` : ""}`, "", ""]] : []),
       ],
       columnStyles: {

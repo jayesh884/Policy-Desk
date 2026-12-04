@@ -16,6 +16,7 @@ import {
   MessageSquareText,
   DatabaseBackup,
   Gift,
+  ClipboardList,
   type LucideIcon,
 } from "lucide-react";
 
@@ -31,6 +32,7 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { href: "/customers", label: "Customers", icon: Users },
+      { href: "/leads", label: "Leads", icon: ClipboardList },
       { href: "/policies", label: "Policy Master", icon: ScrollText },
       { href: "/dues", label: "Upcoming Dues", icon: CalendarClock },
       { href: "/reminders", label: "Reminders", icon: MessageCircle },

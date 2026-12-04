@@ -85,7 +85,7 @@ function Panel(p: PanelProps) {
     p.view === "days" ? `${monthName(p.cursor.m)} ${p.cursor.y}` : p.view === "months" ? String(p.cursor.y) : `${yearStart} – ${yearStart + 11}`;
 
   return (
-    <div className="w-[296px] max-w-[calc(100vw-24px)] select-none rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_18px_50px_-14px_rgb(15_23_42/0.35)]">
+    <div className="w-[296px] max-w-[calc(100vw-24px)] select-none rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_18px_50px_-14px_rgb(0_0_0/0.35)]">
       <div className="mb-2 flex items-center justify-between gap-1">
         <button
           type="button"
@@ -219,7 +219,7 @@ function Panel(p: PanelProps) {
 }
 
 const fieldCls =
-  "flex h-10 w-full rounded-lg border border-input bg-white py-2 pl-3 pr-10 text-sm text-slate-900 shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground hover:border-slate-300 focus-visible:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive md:h-9";
+  "flex h-10 w-full rounded-lg border border-input bg-white py-2 pl-3 pr-10 text-sm text-slate-900 shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground hover:border-slate-300 focus-visible:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive md:h-9";
 
 /**
  * The calendar opens in a top-level layer (portal), so cards with overflow-hidden, dialogs or

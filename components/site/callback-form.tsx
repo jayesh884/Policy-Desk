@@ -28,7 +28,7 @@ export function CallbackForm({ phone }: { phone: string }) {
   };
 
   const field =
-    "h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-[15px] text-slate-900 shadow-[0_1px_2px_rgb(15_23_42/0.04)] outline-none transition-[border-color,box-shadow] placeholder:text-slate-400 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100";
+    "h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-[15px] text-slate-900 shadow-[0_1px_2px_rgb(0_0_0/0.04)] outline-none transition-[border-color,box-shadow] placeholder:text-slate-400 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100";
 
   return (
     <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
@@ -57,7 +57,7 @@ export function CallbackForm({ phone }: { phone: string }) {
           onValueChange={setNeed}
           options={NEEDS.map((n) => ({ value: n, label: n }))}
           ariaLabel="I am interested in"
-          className="h-12 rounded-xl px-4 text-[15px] font-normal text-slate-900 md:h-12"
+          className="h-12 rounded-lg px-4 text-[15px] font-normal text-slate-900 md:h-12"
         />
       </div>
       <label className="sm:col-span-2">
@@ -72,7 +72,7 @@ export function CallbackForm({ phone }: { phone: string }) {
       </label>
       <button
         type="submit"
-        className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-500 px-6 font-semibold text-white shadow-lg shadow-indigo-500/25 transition-transform active:scale-[0.98] sm:col-span-2"
+        className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-neutral-950 px-6 font-medium text-white transition-[background-color,transform] hover:bg-neutral-800 active:scale-[0.98] sm:col-span-2"
       >
         <Send className="h-4 w-4" /> Send on WhatsApp
       </button>

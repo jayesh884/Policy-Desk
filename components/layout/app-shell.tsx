@@ -44,7 +44,7 @@ function Avatar({ initials, className }: { initials: string; className?: string 
   return (
     <span
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-sky-500 text-xs font-bold text-white shadow-sm",
+        "flex shrink-0 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-semibold text-white ring-2 ring-white",
         className,
       )}
     >
@@ -73,9 +73,9 @@ function UserMenu({
           side={side}
           sideOffset={8}
           collisionPadding={12}
-          className="z-50 min-w-[230px] rounded-xl border border-slate-200 bg-white p-1.5 text-sm shadow-[0_12px_32px_-8px_rgb(15_23_42/0.18)] animate-fade-in"
+          className="z-50 min-w-[230px] rounded-lg border border-neutral-200 bg-white p-1 text-sm shadow-[0_12px_32px_-12px_rgb(0_0_0/0.25)] animate-fade-in"
         >
-          <div className="mb-1 rounded-lg bg-slate-50 px-3 py-2.5">
+          <div className="mb-1 border-b border-neutral-100 px-2.5 pb-2.5 pt-2">
             <p className="truncate text-[13px] font-semibold text-slate-900">{name}</p>
             <p className="truncate text-[11.5px] text-slate-500">{email}</p>
           </div>
@@ -114,7 +114,7 @@ const BOTTOM_NAV = [
   { href: "/policies", label: "Policies", icon: ScrollText, match: ["/policies"] },
   { href: "/reminders", label: "Reminders", icon: MessageCircle, match: ["/reminders"] },
   { href: "/imports", label: "Imports", icon: FileUp, match: ["/imports"] },
-  { href: "/more", label: "More", icon: Menu, match: ["/more", "/benefits", "/fup-requests", "/fup-history", "/audit-logs", "/portal-access", "/backup", "/settings"] },
+  { href: "/more", label: "More", icon: Menu, match: ["/more", "/leads", "/benefits", "/fup-requests", "/fup-history", "/audit-logs", "/portal-access", "/backup", "/settings"] },
 ];
 
 export function AppShell({ children, user }: { children: React.ReactNode; user: { name: string; email: string } }) {
@@ -149,24 +149,24 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
       {/* ── Sidebar ── */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 hidden w-[68px] flex-col border-r border-slate-200/80 bg-white transition-[width] duration-200 md:flex",
-          wide("lg:w-[248px]"),
+          "fixed inset-y-0 left-0 z-40 hidden w-[68px] flex-col border-r border-neutral-200 bg-sidebar transition-[width] duration-200 md:flex",
+          wide("lg:w-[240px]"),
         )}
       >
-        <div className={cn("flex h-16 shrink-0 items-center justify-center px-3", wide("lg:justify-start lg:px-5"))}>
+        <div className={cn("flex h-14 shrink-0 items-center justify-center border-b border-neutral-200/70 px-3", wide("lg:justify-start lg:px-4"))}>
           <Link href="/dashboard" className="flex min-w-0 items-center gap-3" aria-label="Policy Desk home">
-            <LogoMark className="h-9 w-9" />
+            <LogoMark className="h-7 w-7" />
             <span className={cn("hidden min-w-0 leading-tight", wide("lg:block"))}>
-              <span className="block truncate text-[15px] font-bold tracking-tight text-slate-900">Policy Desk</span>
-              <span className="block truncate text-[11px] font-medium text-slate-500">LIC Agent Portal</span>
+              <span className="block truncate text-[14px] font-semibold tracking-[-0.01em] text-neutral-950">Policy Desk</span>
+              <span className="block truncate text-[11px] text-neutral-500">LIC Agent Portal</span>
             </span>
           </Link>
         </div>
 
-        <nav className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-3 pb-3 pt-1" aria-label="Main">
+        <nav className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-3" aria-label="Main">
           {NAV_SECTIONS.map((section, si) => (
-            <div key={section.title} className={cn(si > 0 && "mt-4 border-t border-slate-100 pt-4", wide("lg:border-0 lg:pt-0"))}>
-              <p className={cn("mb-1.5 hidden px-3 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-slate-400", wide("lg:block"))}>
+            <div key={section.title} className={cn(si > 0 && "mt-4 border-t border-neutral-200/70 pt-4", wide("lg:mt-5 lg:border-0 lg:pt-0"))}>
+              <p className={cn("mb-1 hidden px-2.5 text-[11px] font-medium text-neutral-400", wide("lg:block"))}>
                 {section.title}
               </p>
               <ul className="space-y-0.5">
@@ -179,17 +179,18 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
                         title={item.label}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "group relative flex h-9 items-center justify-center gap-3 rounded-lg px-3 text-[13.5px] font-medium transition-[background-color,color,transform] duration-150",
+                          "group relative flex h-8 items-center justify-center gap-2.5 rounded-md px-2.5 text-[13.5px] transition-[background-color,color,box-shadow] duration-150",
                           wide("lg:justify-start"),
-                          active ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 lg:hover:translate-x-0.5",
+                          active
+                            ? "bg-white font-medium text-neutral-950 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_0_0_1px_rgb(0_0_0/0.06)]"
+                            : "text-neutral-600 hover:bg-neutral-200/50 hover:text-neutral-950",
                         )}
                       >
                         <item.icon
-                          className={cn("h-[18px] w-[18px] shrink-0 transition-[color,transform] duration-150 group-hover:scale-110", active ? "text-indigo-600" : "text-slate-400 group-hover:text-indigo-500")}
+                          className={cn("h-4 w-4 shrink-0 transition-colors duration-150", active ? "text-neutral-950" : "text-neutral-400 group-hover:text-neutral-700")}
                         />
                         <span className={cn("hidden truncate", wide("lg:inline"))}>{item.label}</span>
-                        {active && <span className={cn("ml-auto hidden h-1.5 w-1.5 rounded-full bg-indigo-500", wide("lg:block"))} />}
-                      </Link>
+                                              </Link>
                     </li>
                   );
                 })}
@@ -198,7 +199,7 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
           ))}
         </nav>
 
-        <div className="shrink-0 border-t border-slate-100 p-3">
+        <div className="shrink-0 border-t border-neutral-200/70 p-2.5">
           <UserMenu
             name={user.name}
             email={user.email}
@@ -206,7 +207,7 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
             trigger={
               <button
                 className={cn(
-                  "flex w-full items-center justify-center gap-2.5 rounded-xl p-1.5 text-left transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300",
+                  "flex w-full items-center justify-center gap-2.5 rounded-md p-1.5 text-left transition-colors hover:bg-neutral-200/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300",
                   wide("lg:justify-start"),
                 )}
                 aria-label="Account menu"
@@ -223,7 +224,7 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
             href="/"
             title="Back to home page"
             className={cn(
-              "mt-1.5 flex h-8 items-center justify-center gap-1.5 rounded-lg text-[11.5px] font-semibold text-indigo-600 transition-colors hover:bg-indigo-50",
+              "mt-1 flex h-8 items-center justify-center gap-1.5 rounded-md text-[12px] font-medium text-neutral-600 transition-colors hover:bg-neutral-200/50 hover:text-neutral-950",
             )}
           >
             <Globe className="h-4 w-4" />
@@ -234,7 +235,7 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
               <button
                 type="submit"
                 title="Sign out"
-                className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg text-[11.5px] font-semibold text-rose-600 transition-colors hover:bg-rose-50"
+                className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md text-[12px] font-medium text-neutral-600 transition-colors hover:bg-rose-50 hover:text-rose-600"
               >
                 <LogOut className="h-4 w-4" />
                 <span className={cn("hidden", wide("lg:inline"))}>Sign out</span>
@@ -242,7 +243,7 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
             </form>
             <button
               onClick={toggle}
-              className="hidden h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-[11.5px] font-medium text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 lg:flex"
+              className="hidden h-8 flex-1 items-center justify-center gap-1.5 rounded-md text-[12px] font-medium text-neutral-400 transition-colors hover:bg-neutral-200/50 hover:text-neutral-800 lg:flex"
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             >
@@ -259,10 +260,10 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
       </aside>
 
       {/* ── Phone header ── */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-lg md:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-neutral-200 bg-white/80 px-4 backdrop-blur-xl md:hidden">
         <Link href="/dashboard" className="flex items-center gap-2.5">
-          <LogoMark className="h-8 w-8" />
-          <span className="text-[15px] font-bold tracking-tight text-slate-900">Policy Desk</span>
+          <LogoMark className="h-7 w-7" />
+          <span className="text-[15px] font-semibold tracking-[-0.01em] text-neutral-950">Policy Desk</span>
         </Link>
         <UserMenu
           name={user.name}
@@ -277,13 +278,13 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
       </header>
 
       {/* ── Content ── */}
-      <main className={cn("min-w-0 pb-safe-nav transition-[padding] duration-200 md:pb-10 md:pl-[68px]", wide("lg:pl-[248px]"))}>
+      <main className={cn("min-w-0 pb-safe-nav transition-[padding] duration-200 md:pb-10 md:pl-[68px]", wide("lg:pl-[240px]"))}>
         <div className="mx-auto w-full min-w-0 max-w-[1400px] px-4 py-5 sm:px-6 md:py-8 xl:px-10">{children}</div>
       </main>
 
       {/* ── Phone bottom navigation ── */}
       <nav
-        className="fixed inset-x-3 z-40 rounded-2xl border border-slate-200/80 bg-white/95 shadow-[0_8px_30px_-6px_rgb(15_23_42/0.18)] backdrop-blur-lg md:hidden"
+        className="fixed inset-x-3 z-40 rounded-xl border border-neutral-200 bg-white/90 shadow-[0_8px_30px_-8px_rgb(0_0_0/0.2)] backdrop-blur-xl md:hidden"
         style={{ bottom: "calc(0.5rem + env(safe-area-inset-bottom))" }}
         aria-label="Primary"
       >
@@ -296,11 +297,11 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex h-full flex-col items-center justify-center gap-1 text-[10px] font-semibold transition-colors min-[400px]:text-[10.5px]",
-                    active ? "text-indigo-600" : "text-slate-500 active:text-slate-800",
+                    "flex h-full flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors min-[400px]:text-[10.5px]",
+                    active ? "text-neutral-950" : "text-neutral-400 active:text-neutral-800",
                   )}
                 >
-                  <span className={cn("flex h-7 w-10 items-center justify-center rounded-full transition-colors", active && "bg-indigo-50")}>
+                  <span className={cn("flex h-7 w-10 items-center justify-center rounded-md transition-colors", active && "bg-neutral-900 text-white")}>
                     <item.icon className="h-[19px] w-[19px]" />
                   </span>
                   <span className="max-w-full truncate px-0.5">{item.label}</span>

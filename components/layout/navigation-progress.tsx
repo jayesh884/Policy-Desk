@@ -66,11 +66,11 @@ export function NavigationProgress() {
   return (
     <>
       <div className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-[3px] overflow-hidden bg-indigo-100/70" role="progressbar" aria-label="Loading page">
-        <div className="h-full w-full origin-left bg-gradient-to-r from-indigo-500 via-sky-400 to-indigo-500" style={{ animation: "nav-progress 1s ease-in-out infinite" }} />
+        <div className="h-full w-full origin-left bg-neutral-900" style={{ animation: "nav-progress 1s ease-in-out infinite" }} />
       </div>
       {slow && (
         <div className="pointer-events-none fixed inset-0 z-[99] flex items-center justify-center bg-white/40 backdrop-blur-[1px] animate-in fade-in-0">
-          <div className="flex items-center gap-3 rounded-2xl bg-white px-5 py-4 shadow-[0_20px_50px_-15px_rgb(30_27_75/0.35)] ring-1 ring-slate-200">
+          <div className="flex items-center gap-3 rounded-2xl bg-white px-5 py-4 shadow-[0_20px_50px_-15px_rgb(0_0_0/0.35)] ring-1 ring-slate-200">
             <span className="relative flex h-10 w-10 items-center justify-center">
               <span className="absolute inset-0 animate-spin rounded-full border-[3px] border-indigo-100 border-t-indigo-600" />
               <LogoMark className="h-6 w-6" />

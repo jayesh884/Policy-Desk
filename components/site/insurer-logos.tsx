@@ -35,9 +35,9 @@ export function InsurerMarquee() {
 /** Grid of insurer cards with category chips. */
 export function InsurerGrid() {
   const tone: Record<string, string> = {
-    "Life insurance": "bg-indigo-50 text-indigo-700 ring-indigo-100",
-    "Health insurance": "bg-rose-50 text-rose-700 ring-rose-100",
-    "General & vehicle": "bg-sky-50 text-sky-700 ring-sky-100",
+    "Life insurance": "bg-neutral-950 text-white ring-neutral-950",
+    "Health insurance": "bg-neutral-100 text-neutral-700 ring-neutral-200",
+    "General & vehicle": "bg-white text-neutral-600 ring-neutral-200",
   };
   return (
     <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
@@ -45,15 +45,15 @@ export function InsurerGrid() {
         <li
           key={i.slug}
           className={cn(
-            "group flex flex-col items-center rounded-2xl border bg-white p-4 text-center transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-1 hover:shadow-[0_20px_40px_-24px_rgb(30_27_75/0.35)] sm:p-5",
-            "featured" in i && i.featured ? "border-indigo-200 ring-1 ring-indigo-100" : "border-slate-200/80",
+            "group flex flex-col items-center rounded-xl border bg-white p-4 text-center transition-[box-shadow,border-color] duration-200 hover:border-neutral-300 hover:shadow-[0_12px_30px_-20px_rgb(0_0_0/0.3)] sm:p-5",
+            "featured" in i && i.featured ? "border-neutral-900" : "border-neutral-200",
           )}
         >
           <div className="flex h-16 w-full items-center justify-center sm:h-20">
             <LogoImg i={i} className="max-h-12 max-w-[85%] sm:max-h-14" />
           </div>
           <p className="mt-3 text-sm font-semibold text-slate-900">{i.name}</p>
-          <span className={cn("mt-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1", tone[i.category])}>{i.category}</span>
+          <span className={cn("mt-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium ring-1", tone[i.category])}>{i.category}</span>
         </li>
       ))}
     </ul>

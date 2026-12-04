@@ -30,6 +30,7 @@ export async function loadDashboard(supabase: AnyClient, range: DateRange | null
       .lte("first_unpaid_premium", range ? `${range.to.slice(0, 7)}-01` : addMonths(month, 1))
       .or(`maturity_date.is.null,maturity_date.gt.${today}`)
       .is("manual_status", null)
+      .eq("premiums_complete", false)
       .order("first_unpaid_premium", { ascending: true })
       .limit(range || full ? 1000 : 8),
     supabase

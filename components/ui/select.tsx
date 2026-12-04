@@ -62,10 +62,10 @@ export function Select({
         id={id}
         aria-label={ariaLabel}
         className={cn(
-          "group flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-white pl-3 pr-2.5 text-left text-sm font-medium text-slate-700 shadow-[0_1px_2px_rgb(15_23_42/0.04)] outline-none transition-[border-color,box-shadow,background-color] duration-150",
-          "hover:border-slate-300 focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 data-[state=open]:border-primary/50 data-[state=open]:ring-2 data-[state=open]:ring-primary/20",
+          "group flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-white pl-3 pr-2.5 text-left text-sm font-medium text-neutral-800 shadow-[0_1px_1px_rgb(0_0_0/0.03)] outline-none transition-[border-color,box-shadow,background-color] duration-150",
+          "hover:border-neutral-300 focus-visible:border-neutral-900 focus-visible:ring-[3px] focus-visible:ring-neutral-900/10 data-[state=open]:border-neutral-900 data-[state=open]:ring-[3px] data-[state=open]:ring-neutral-900/10",
           "disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-slate-400 md:h-9",
-          highlightActive && value !== "" && "border-indigo-300 bg-indigo-50/60 text-indigo-800",
+          highlightActive && value !== "" && "border-neutral-900 bg-neutral-900 text-white [&_svg]:text-neutral-300",
           className,
         )}
       >
@@ -84,7 +84,7 @@ export function Select({
           sideOffset={6}
           collisionPadding={12}
           className={cn(
-            "z-[70] max-h-[min(var(--radix-select-content-available-height),320px)] min-w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_12px_40px_-12px_rgb(15_23_42/0.35)]",
+            "z-[70] max-h-[min(var(--radix-select-content-available-height),320px)] min-w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-24px)] overflow-hidden rounded-lg border border-neutral-200 bg-white p-1 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.25)]",
             "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
             contentClassName,
           )}
@@ -95,8 +95,8 @@ export function Select({
                 key={o.value}
                 value={o.value}
                 className={cn(
-                  "relative flex min-h-[38px] cursor-pointer select-none items-center gap-2 rounded-lg py-2 pl-3 pr-9 text-sm text-slate-700 outline-none",
-                  "data-[highlighted]:bg-slate-50 data-[highlighted]:text-slate-900 data-[state=checked]:bg-indigo-50 data-[state=checked]:font-semibold data-[state=checked]:text-indigo-700",
+                  "relative flex min-h-[36px] cursor-pointer select-none items-center gap-2 rounded-md py-2 pl-2.5 pr-9 text-sm text-neutral-700 outline-none",
+                  "data-[highlighted]:bg-neutral-100 data-[highlighted]:text-neutral-950 data-[state=checked]:font-medium data-[state=checked]:text-neutral-950",
                   o.value === EMPTY && "text-slate-500",
                 )}
               >

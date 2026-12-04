@@ -16,6 +16,7 @@ const ADMIN_PREFIXES = [
   "/backup",
   "/settings",
   "/more",
+  "/leads",
 ];
 
 const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -93,5 +94,6 @@ export const config = {
     "/backup/:path*",
     "/settings/:path*",
     "/more/:path*",
+    "/leads/:path*",
   ],
 };

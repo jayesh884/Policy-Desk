@@ -112,6 +112,25 @@ export function policyStatus(p: StatusPolicy, today = todayIst()): PolicyStatus 
   return { code: paidUpValue ? "PAID_UP" : "LAPSED", dueDate: due, graceEnd, revivalUntil, revivalOpen, paidUpValue };
 }
 
+/** Statuses after which no premium is ever due again. */
+const NO_MORE_PREMIUM: ReadonlySet<PolicyStatusCode> = new Set<PolicyStatusCode>([
+  "FULLY_PAID",
+  "MATURED",
+  "SURRENDERED",
+  "FP_CHEQUE_DISHONOUR",
+  "DEATH_CLAIM",
+  "MARKED_CLOSED",
+]);
+
+/**
+ * Is a premium still owed on this policy? False once all premiums are paid (F.U.P. reached
+ * D.O.C. + PPT, single premium), at maturity, or when marked surrendered / death claim / closed.
+ * Dues, reminders, "next due" and "I have paid" all use this.
+ */
+export function hasPremiumDue(p: StatusPolicy, today = todayIst()): boolean {
+  return !!p.first_unpaid_premium && !NO_MORE_PREMIUM.has(policyStatus(p, today).code);
+}
+
 const d = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "—");
 
 /** English label + one-line explanation for the agent screens and PDFs. */
@@ -156,7 +175,7 @@ export const STATUS_TONE: Record<PolicyStatusCode, string> = {
   PAID_UP: "bg-orange-50 text-orange-700 ring-orange-200",
   CLOSED: "bg-slate-200 text-slate-700 ring-slate-300",
   FULLY_PAID: "bg-teal-50 text-teal-700 ring-teal-200",
-  MATURED: "bg-violet-50 text-violet-700 ring-violet-200",
+  MATURED: "bg-blue-50 text-blue-700 ring-blue-200",
   UNKNOWN: "bg-slate-100 text-slate-600 ring-slate-200",
   SURRENDERED: "bg-red-100 text-red-700 ring-red-300",
   FP_CHEQUE_DISHONOUR: "bg-red-100 text-red-700 ring-red-300",

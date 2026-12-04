@@ -95,6 +95,7 @@ export function applyPolicyFilters<Q>(query: Q, f: PolicyFilters): Q {
   let b: Builder = (query as Builder).order(sort.column, { ascending: sort.ascending, nullsFirst: false }).order("policy_number");
   if (q) b = /^\d+$/.test(q) ? b.ilike("policy_number", `%${q}%`) : b.ilike("policyholder_name", `%${q}%`);
   if (f.mode && (PAYMENT_MODES as string[]).includes(f.mode)) b = b.eq("payment_mode", f.mode);
+  else if (f.mode === "none") b = b.is("payment_mode", null);
   if (f.agency && /^[0-9A-Z]{4,12}$/.test(f.agency)) b = b.eq("agency_code", f.agency);
   if (f.linked === "no") b = b.is("customer_id", null);
   if (f.fup === "overdue") b = b.lt("first_unpaid_premium", month);
@@ -129,6 +130,7 @@ export function describePolicyFilters(f: PolicyFilters): string {
   const q = sanitizeSearch(f.q);
   if (q) parts.push(`search “${q}”`);
   if (f.mode && (PAYMENT_MODES as string[]).includes(f.mode)) parts.push(`mode ${f.mode}`);
+  else if (f.mode === "none") parts.push("mode not set");
   if (f.fup && FUP_FILTER_LABEL[f.fup]) parts.push(f.fup === "this" ? `F.U.P. ${formatMonth(currentMonthIso())}` : FUP_FILTER_LABEL[f.fup].toLowerCase());
   if (f.agency) parts.push(`agency ${f.agency}`);
   if (f.linked === "no") parts.push("not linked to a customer");

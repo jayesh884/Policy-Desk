@@ -63,7 +63,7 @@ export function ContactCard({
   return (
     <section
       className={cn(
-        "mb-5 rounded-2xl border bg-white p-4 shadow-[0_10px_30px_-18px_rgb(15_23_42/0.25)] sm:p-5",
+        "mb-5 rounded-2xl border bg-white p-4 shadow-[0_10px_30px_-18px_rgb(0_0_0/0.25)] sm:p-5",
         missing && !editing ? "border-rose-200" : "border-slate-200/80",
       )}
     >

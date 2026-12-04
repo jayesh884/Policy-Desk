@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { FupBadge } from "@/components/policies/fup-badge";
 import { PolicyStatusBadge } from "@/components/policies/policy-status-badge";
 import { cn } from "@/lib/utils/cn";
-import { PdfLanguageMenu } from "@/components/pdf-language-menu";
+import { PdfLanguageMenu, type PdfExtra } from "@/components/pdf-language-menu";
 import { formatDate, formatINR } from "@/lib/utils/format";
 import type { StatusPolicy } from "@/lib/utils/policy-status";
 import {
@@ -54,11 +54,13 @@ export function FamilyCard({
   rootId,
   members,
   policies,
+  pdfExtras,
 }: {
   customerId: string;
   rootId: string;
   members: FamilyMember[];
   policies: FamilyPolicy[];
+  pdfExtras?: PdfExtra[];
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -101,7 +103,7 @@ export function FamilyCard({
           <Button size="sm" onClick={() => setOpen(true)}>
             <Plus /> Add family policies
           </Button>
-          {hasFamily && <PdfLanguageMenu href={`/customers/${customerId}/family-export`} label="Family PDF" size="sm" />}
+          {hasFamily && <PdfLanguageMenu href={`/customers/${customerId}/family-export`} extras={pdfExtras} label="Family PDF" size="sm" />}
         </div>
       </CardHeader>
 
@@ -119,7 +121,7 @@ export function FamilyCard({
               >
                 <span
                   className={cn(
-                    "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-bold",
+                    "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold",
                     m.is_head ? "bg-amber-100 text-amber-700" : "bg-indigo-100 text-indigo-700",
                   )}
                 >

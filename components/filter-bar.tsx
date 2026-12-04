@@ -108,7 +108,7 @@ export function FilterBar({
           >
             <SlidersHorizontal className="h-4 w-4" /> Filters
             {activeCount > 0 && (
-              <span className="tabular flex h-5 min-w-5 items-center justify-center rounded-full bg-indigo-600 px-1 text-[11px] font-bold text-white">
+              <span className="tabular flex h-5 min-w-5 items-center justify-center rounded-full bg-indigo-600 px-1 text-[11px] font-semibold text-white">
                 {activeCount}
               </span>
             )}
@@ -237,7 +237,7 @@ function MultiSelect({
           type="button"
           aria-label={filter.label}
           className={cn(
-            "flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-white pl-3 pr-2.5 text-left text-sm font-medium text-slate-700 shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition-[border-color,box-shadow,background-color] hover:border-slate-300 focus-visible:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 sm:w-auto sm:min-w-[170px] sm:max-w-[260px] md:h-9",
+            "flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-white pl-3 pr-2.5 text-left text-sm font-medium text-slate-700 shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-[border-color,box-shadow,background-color] hover:border-slate-300 focus-visible:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 sm:w-auto sm:min-w-[170px] sm:max-w-[260px] md:h-9",
             selected.length > 0 && "border-indigo-300 bg-indigo-50/60 text-indigo-800",
             className,
           )}

@@ -12,11 +12,11 @@ export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
 const overlay =
-  "fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-[1px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0";
+  "fixed inset-0 z-50 bg-black/30 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0";
 const content =
-  "fixed z-50 grid w-full gap-4 border bg-card p-5 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 " +
+  "fixed z-50 grid w-full gap-4 border border-neutral-200 bg-card p-5 shadow-[0_24px_60px_-16px_rgb(0_0_0/0.25)] duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 " +
   "inset-x-0 bottom-0 max-h-[90dvh] overflow-y-auto rounded-t-xl pb-[calc(1.25rem+env(safe-area-inset-bottom))] data-[state=open]:slide-in-from-bottom " +
-  "sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:pb-5 sm:data-[state=open]:zoom-in-95 sm:data-[state=open]:slide-in-from-bottom-0";
+  "sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:p-6 sm:data-[state=open]:zoom-in-95 sm:data-[state=open]:slide-in-from-bottom-0";
 
 export const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
@@ -45,7 +45,7 @@ export const DialogTitle = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Title>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
 >(({ className, ...props }, ref) => (
-  <DialogPrimitive.Title ref={ref} className={cn("text-lg font-semibold", className)} {...props} />
+  <DialogPrimitive.Title ref={ref} className={cn("text-[17px] font-semibold tracking-[-0.015em]", className)} {...props} />
 ));
 DialogTitle.displayName = "DialogTitle";
 export const DialogDescription = React.forwardRef<
@@ -83,7 +83,7 @@ export function ConfirmDialog({
         <AlertDialogPrimitive.Overlay className={overlay} />
         <AlertDialogPrimitive.Content className={content}>
           <div className="flex flex-col gap-1.5">
-            <AlertDialogPrimitive.Title className="text-lg font-semibold">{title}</AlertDialogPrimitive.Title>
+            <AlertDialogPrimitive.Title className="text-[17px] font-semibold tracking-[-0.015em]">{title}</AlertDialogPrimitive.Title>
             <AlertDialogPrimitive.Description asChild>
               <div className="text-sm text-muted-foreground">{description}</div>
             </AlertDialogPrimitive.Description>

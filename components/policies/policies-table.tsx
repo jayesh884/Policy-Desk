@@ -122,12 +122,12 @@ export function PoliciesTable({ rows }: { rows: PolicyRow[] }) {
         data={rows}
         getRowId={(r) => r.id}
         onRowClick={(r) => router.push(`/policies/${r.id}`)}
-        rowClassName={(r) => (sel.has(r.id) ? "bg-indigo-50/80 shadow-[inset_3px_0_0_rgb(79_70_229)] hover:bg-indigo-50" : rowTone(r))}
+        rowClassName={(r) => (sel.has(r.id) ? "bg-neutral-100 shadow-[inset_2px_0_0_rgb(23_23_23)] hover:bg-neutral-100" : rowTone(r))}
         mobileCard={(p) => (
           <div
             className={cn(
               "flex items-center gap-1 pl-3",
-              sel.has(p.id) ? "bg-indigo-50/80 shadow-[inset_3px_0_0_rgb(79_70_229)]" : rowTone(p),
+              sel.has(p.id) ? "bg-neutral-100 shadow-[inset_2px_0_0_rgb(23_23_23)]" : rowTone(p),
             )}
           >
             <span className="pl-2">

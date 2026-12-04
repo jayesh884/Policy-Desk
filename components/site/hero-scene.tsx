@@ -35,9 +35,9 @@ export function HeroScene() {
     const count = cols * rows;
     const positions = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
-    const indigo = new THREE.Color("#6366f1");
-    const sky = new THREE.Color("#38bdf8");
-    const violet = new THREE.Color("#a78bfa");
+    const indigo = new THREE.Color("#171717");
+    const sky = new THREE.Color("#a3a3a3");
+    const violet = new THREE.Color("#525252");
     for (let i = 0; i < cols; i++) {
       for (let j = 0; j < rows; j++) {
         const k = (i * rows + j) * 3;
@@ -53,7 +53,7 @@ export function HeroScene() {
     const waveGeo = new THREE.BufferGeometry();
     waveGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     waveGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    const waveMat = new THREE.PointsMaterial({ size: small ? 0.07 : 0.06, vertexColors: true, transparent: true, opacity: 0.85, sizeAttenuation: true });
+    const waveMat = new THREE.PointsMaterial({ size: small ? 0.07 : 0.06, vertexColors: true, transparent: true, opacity: 0.55, sizeAttenuation: true });
     const wave = new THREE.Points(waveGeo, waveMat);
     wave.position.set(0, -3.2, -4);
     wave.rotation.x = 0.12;
@@ -64,7 +64,7 @@ export function HeroScene() {
     const key = new THREE.DirectionalLight(0xffffff, 1.6);
     key.position.set(4, 6, 6);
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0x93c5fd, 0.9);
+    const rim = new THREE.DirectionalLight(0xffffff, 0.6);
     rim.position.set(-6, -2, 3);
     scene.add(rim);
 
@@ -75,7 +75,7 @@ export function HeroScene() {
         geo,
         new THREE.MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.15, flatShading: true, transparent: true, opacity: 0.72 }),
       );
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45 }));
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x171717, transparent: true, opacity: 0.35 }));
       group.add(solid, edges);
       group.position.set(...pos);
       group.scale.setScalar(scale);
@@ -84,13 +84,13 @@ export function HeroScene() {
     };
     // Shapes stay at the edges and around the portrait so the headline column stays readable.
     if (small) {
-      makeShape(new THREE.IcosahedronGeometry(1, 0), "#818cf8", [3.3, 6.4, -4], 0.5, 0.5);
-      makeShape(new THREE.OctahedronGeometry(1, 0), "#38bdf8", [-3.6, -6.2, -4], 0.42, 0.65);
+      makeShape(new THREE.IcosahedronGeometry(1, 0), "#d4d4d4", [3.3, 6.4, -4], 0.5, 0.5);
+      makeShape(new THREE.OctahedronGeometry(1, 0), "#a3a3a3", [-3.6, -6.2, -4], 0.42, 0.65);
     } else {
-      makeShape(new THREE.IcosahedronGeometry(1, 0), "#818cf8", [10.4, 4.6, -4], 0.8, 0.5);
-      makeShape(new THREE.OctahedronGeometry(1, 0), "#38bdf8", [-11.2, -2.6, -3], 0.65, 0.65);
-      makeShape(new THREE.TorusGeometry(0.8, 0.28, 12, 36), "#a78bfa", [10.6, -3.2, -2], 0.6, 0.4);
-      makeShape(new THREE.DodecahedronGeometry(1, 0), "#60a5fa", [-10.6, 6.2, -6], 0.5, 0.55);
+      makeShape(new THREE.IcosahedronGeometry(1, 0), "#d4d4d4", [10.4, 4.6, -4], 0.8, 0.5);
+      makeShape(new THREE.OctahedronGeometry(1, 0), "#a3a3a3", [-11.2, -2.6, -3], 0.65, 0.65);
+      makeShape(new THREE.TorusGeometry(0.8, 0.28, 12, 36), "#737373", [10.6, -3.2, -2], 0.6, 0.4);
+      makeShape(new THREE.DodecahedronGeometry(1, 0), "#e5e5e5", [-10.6, 6.2, -6], 0.5, 0.55);
     }
 
     // ── Interaction ──

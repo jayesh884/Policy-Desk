@@ -29,7 +29,7 @@ export function PageHeader({
             {back.label}
           </Link>
         )}
-        <h1 className="break-words text-xl font-bold tracking-tight text-slate-900 md:text-[26px]">
+        <h1 className="break-words text-xl font-semibold tracking-[-0.025em] text-neutral-950 md:text-[28px]">
           {title}
         </h1>
         {description && (
@@ -59,7 +59,7 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("flex flex-col items-center justify-center px-6 py-12 text-center", className)}>
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-500 ring-1 ring-indigo-100">
+      <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-500 shadow-[0_1px_2px_rgb(0_0_0/0.04)]">
         <Icon className="h-6 w-6" />
       </div>
       <p className="font-semibold text-foreground">{title}</p>
@@ -72,17 +72,17 @@ export function EmptyState({
 }
 
 /* ──────────────────────────────── StatCard ──────────────────────────────── */
-const TONE_ICON_BG: Record<string, string> = {
-  default: "bg-indigo-50 text-indigo-600 ring-indigo-100",
-  warning: "bg-amber-50 text-amber-600 ring-amber-100",
-  danger: "bg-rose-50 text-rose-600 ring-rose-100",
-  success: "bg-emerald-50 text-emerald-600 ring-emerald-100",
+const TONE_ICON: Record<string, string> = {
+  default: "text-neutral-400",
+  warning: "text-amber-600",
+  danger: "text-rose-600",
+  success: "text-emerald-600",
 };
-const TONE_HOVER_BORDER: Record<string, string> = {
-  default: "hover:border-indigo-200",
-  warning: "hover:border-amber-200",
-  danger: "hover:border-rose-200",
-  success: "hover:border-emerald-200",
+const TONE_DOT: Record<string, string> = {
+  default: "bg-neutral-300",
+  warning: "bg-amber-500",
+  danger: "bg-rose-500",
+  success: "bg-emerald-500",
 };
 
 export function StatCard({
@@ -103,30 +103,31 @@ export function StatCard({
   const body = (
     <div
       className={cn(
-        "group relative flex h-full min-w-0 items-start justify-between gap-3 overflow-hidden rounded-2xl border border-slate-200/70 bg-white p-4 shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_8px_24px_-8px_rgb(15_23_42/0.12)] sm:p-5",
-        TONE_HOVER_BORDER[tone],
+        "group relative flex h-full min-w-0 items-start justify-between gap-3 overflow-hidden rounded-xl border border-neutral-200 bg-white p-4 shadow-[0_1px_2px_rgb(0_0_0/0.03)] transition-[border-color,box-shadow] duration-150 sm:p-5",
+        href && "hover:border-neutral-300 hover:shadow-[0_6px_20px_-10px_rgb(0_0_0/0.15)]",
       )}
     >
       <div className="min-w-0 flex-1">
-        <p className="line-clamp-2 text-[12.5px] font-medium text-slate-500">
-          {label}
+        <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-neutral-500">
+          <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", TONE_DOT[tone])} />
+          <span className="line-clamp-2">{label}</span>
         </p>
-        <p className="tabular mt-2 break-words text-[22px] font-bold leading-none tracking-tight text-slate-900 sm:text-[28px]">
+        <p className="tabular mt-3 break-words text-[22px] font-semibold leading-none tracking-[-0.03em] text-neutral-950 sm:text-[28px]">
           {value}
         </p>
         {hint && (
-          <p className="mt-2 line-clamp-2 text-[11.5px] leading-snug text-slate-500 sm:text-xs">
+          <p className="mt-2 line-clamp-2 text-[11.5px] leading-snug text-neutral-500 sm:text-xs">
             {hint}
           </p>
         )}
       </div>
       <div
         className={cn(
-          "hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 transition-transform duration-150 group-hover:scale-105 min-[400px]:flex",
-          TONE_ICON_BG[tone],
+          "hidden shrink-0 transition-colors duration-150 group-hover:text-neutral-900 min-[400px]:block",
+          TONE_ICON[tone],
         )}
       >
-        <Icon className="h-5 w-5" />
+        <Icon className="h-[18px] w-[18px]" />
       </div>
     </div>
   );
@@ -134,7 +135,7 @@ export function StatCard({
   return href ? (
     <Link
       href={href}
-      className="block min-w-0 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="block min-w-0 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {body}
     </Link>
@@ -206,10 +207,10 @@ export function Field({
 }) {
   return (
     <div className={cn("min-w-0", className)}>
-      <dt className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
+      <dt className="text-xs font-medium text-neutral-500">
         {label}
       </dt>
-      <dd className="mt-1 break-words text-sm font-medium text-slate-900">{children ?? "—"}</dd>
+      <dd className="mt-1 break-words text-sm font-medium text-neutral-950">{children ?? "—"}</dd>
     </div>
   );
 }

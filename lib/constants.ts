@@ -52,6 +52,8 @@ export const FIELD_LABEL: Record<string, string> = {
   "policy.due_list_installments": "Installments due",
   "policy.due_list_total_premium": "Total due",
   "policy.created": "Policy created",
+  "policy.height_cm": "Height (cm)",
+  "policy.weight_kg": "Weight (kg)",
   "customer.full_name": "Customer name",
   "customer.date_of_birth": "Date of birth",
   "customer.mobile_number": "Mobile",

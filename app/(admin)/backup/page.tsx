@@ -21,6 +21,9 @@ const LABEL: Record<string, string> = {
   fup_update_requests: "Customer updates",
   premium_reminders: "Reminders sent",
   survival_benefits: "Survival benefits",
+  policy_value_entries: "Maturity / bonus / surrender / loan values",
+  leads: "Leads (proposal details)",
+  agent_settings: "Agent details for PDFs",
   message_templates: "WhatsApp templates",
   message_images: "Reminder images (settings)",
   audit_logs: "Audit logs (15 days)",
@@ -105,11 +108,11 @@ export default async function BackupPage() {
         <CardContent>
           <ol className="space-y-3 text-sm text-slate-700">
             <li className="flex gap-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">1</span>
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">1</span>
               <span>Create a new project on supabase.com (it starts with an empty database).</span>
             </li>
             <li className="flex gap-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">2</span>
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">2</span>
               <span>
                 Run the <strong>full backup</strong> file: Supabase Dashboard → SQL Editor → paste → Run. For a large file use psql:{" "}
                 <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">psql &quot;&lt;connection string&gt;&quot; -f policy-desk-backup-full.sql</code>. It runs as one
@@ -117,7 +120,7 @@ export default async function BackupPage() {
               </span>
             </li>
             <li className="flex gap-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">3</span>
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">3</span>
               <span>
                 In <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">.env.local</code> (and on your hosting) replace{" "}
                 <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">NEXT_PUBLIC_SUPABASE_URL</code>,{" "}

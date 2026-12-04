@@ -1,5 +1,27 @@
 import type { Config } from "tailwindcss";
 import animate from "tailwindcss-animate";
+import twColors from "tailwindcss/colors";
+
+/*
+ * Minimal mono theme: the old accent scales are remapped so every existing
+ * `indigo-*` / `slate-*` / `sky-*` / `violet-*` class renders in greys.
+ * `indigo` is the "ink" accent (600+ is near-black); the rest are plain neutral.
+ * Status colours (emerald, amber, rose, red, yellow) stay as they are.
+ */
+const neutral = twColors.neutral;
+const ink = {
+  50: "#f5f5f5",
+  100: "#ebebeb",
+  200: "#dcdcdc",
+  300: "#b4b4b4",
+  400: "#8a8a8a",
+  500: "#3f3f3f",
+  600: "#171717",
+  700: "#0a0a0a",
+  800: "#0a0a0a",
+  900: "#000000",
+  950: "#000000",
+};
 
 const config: Config = {
   darkMode: ["class"],
@@ -10,8 +32,18 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       colors: {
+        indigo: ink,
+        slate: neutral,
+        gray: neutral,
+        zinc: neutral,
+        sky: neutral,
+        cyan: neutral,
+        violet: neutral,
+        purple: neutral,
+        fuchsia: neutral,
         border:      "hsl(var(--border))",
         input:       "hsl(var(--input))",
         ring:        "hsl(var(--ring))",
@@ -41,11 +73,11 @@ const config: Config = {
         "2xl": "calc(var(--radius) + 8px)",
       },
       boxShadow: {
-        card:     "0 1px 3px 0 rgb(15 23 42 / 0.06), 0 1px 2px 0 rgb(15 23 42 / 0.04)",
-        elevated: "0 4px 16px 0 rgb(15 23 42 / 0.10), 0 1px 4px 0 rgb(15 23 42 / 0.06)",
-        glow:     "0 0 24px 0 hsl(243 75% 59% / 0.30)",
-        "glow-sm":"0 0 12px 0 hsl(243 75% 59% / 0.20)",
-        glass:    "0 8px 32px 0 rgb(15 23 42 / 0.14), inset 0 1px 0 0 rgb(255 255 255 / 0.12)",
+        card:     "0 1px 2px 0 rgb(0 0 0 / 0.04)",
+        elevated: "0 8px 24px -8px rgb(0 0 0 / 0.12), 0 1px 2px 0 rgb(0 0 0 / 0.04)",
+        glow:     "0 0 0 1px rgb(0 0 0 / 0.08)",
+        "glow-sm":"0 0 0 1px rgb(0 0 0 / 0.06)",
+        glass:    "0 8px 32px 0 rgb(0 0 0 / 0.10)",
       },
       keyframes: {
         "accordion-down": { from: { height: "0" }, to: { height: "var(--radix-accordion-content-height)" } },
@@ -54,8 +86,8 @@ const config: Config = {
         "slide-up":       { from: { opacity: "0", transform: "translateY(14px)" }, to: { opacity: "1", transform: "translateY(0)" } },
         "shimmer":        { from: { backgroundPosition: "200% 0" }, to: { backgroundPosition: "-200% 0" } },
         "pulse-glow":     {
-          "0%, 100%": { boxShadow: "0 0 0 0 hsl(243 75% 59% / 0)" },
-          "50%":       { boxShadow: "0 0 0 8px hsl(243 75% 59% / 0.2)" },
+          "0%, 100%": { boxShadow: "0 0 0 0 rgb(0 0 0 / 0)" },
+          "50%":       { boxShadow: "0 0 0 8px rgb(0 0 0 / 0.08)" },
         },
         "orb-float": {
           "0%, 100%": { transform: "translateY(0px) scale(1)" },
