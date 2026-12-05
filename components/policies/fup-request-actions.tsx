@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -12,7 +13,7 @@ import { approveFupRequestAction, rejectFupRequestAction } from "@/app/(admin)/f
 /** Approve / Reject buttons for a customer's payment report. */
 export function FupRequestActions({ requestId, label }: { requestId: string; label: string }) {
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
 

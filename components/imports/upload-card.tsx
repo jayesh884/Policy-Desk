@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, FileUp, Loader2, UploadCloud, X } from "lucide-react";
@@ -30,7 +31,7 @@ export function UploadCard({
   const input = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [drag, setDrag] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [problems, setProblems] = useState<{ file: string; error: string; issues?: FileIssue[]; existingBatchId?: string }[]>([]);
 
   const pick = (list: FileList | null) => {

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Home, Loader2, Mail, Pencil, Phone, X } from "lucide-react";
 import { toast } from "sonner";
@@ -31,7 +32,7 @@ export function ContactCard({
   const [m, setM] = useState(mobile ?? "");
   const [e, setE] = useState(email ?? "");
   const [ad, setAd] = useState(address ?? "");
-  const [saving, start] = useTransition();
+  const [saving, start] = useSafeTransition();
 
   const save = (ev: React.FormEvent) => {
     ev.preventDefault();

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PAYMENT_MODES } from "@/lib/utils/normalize";
+import { customerSchema } from "@/lib/validations/customer";
 
 const isoDate = z
   .string()
@@ -16,6 +17,15 @@ const amount = z
   .refine((v) => v === null || (Number.isFinite(v) && v >= 0 && v < 1e12), "Enter a valid amount")
   .nullable()
   .optional();
+
+const optText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Use at most ${max} characters`)
+    .transform((v) => (v === "" ? null : v))
+    .nullable()
+    .optional();
 
 export const policySchema = z.object({
   customer_id: z
@@ -67,6 +77,21 @@ export const policySchema = z.object({
     .transform((v) => (v === "" ? null : v))
     .nullable()
     .optional(),
+  // Benefits & nominee (as shown on the policy page).
+  maturity_amount: amount,
+  age100_benefit: amount,
+  last_premium_date: isoDate,
+  nominee_name: optText(150),
+  nominee_relation: optText(60),
+  nominee_age: z
+    .union([z.string(), z.number()])
+    .transform((v) => (v === "" || v === null ? null : Number(v)))
+    .refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 120), "Enter an age between 0 and 120")
+    .nullable()
+    .optional(),
+  // Contact of the linked customer (saved on the customer, shown on every policy of theirs).
+  contact_mobile: customerSchema.shape.mobile_number,
+  contact_email: customerSchema.shape.email,
   reason: z.string().trim().max(300).optional(),
 });
 

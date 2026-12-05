@@ -1,6 +1,8 @@
 "use client";
+import { isQueued, runOrQueue, toastQueued } from "@/lib/offline/outbox";
 
-import { useState, useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarClock, CheckCircle2, ExternalLink, Loader2, MessageCircle, Pencil, Phone, PhoneOff, UserRound } from "lucide-react";
@@ -21,7 +23,7 @@ import { formatDate, formatDateTime, formatINR, formatMonth } from "@/lib/utils/
 import { dueDateFromFup } from "@/lib/utils/normalize";
 import { premiumMessage } from "@/lib/messages/templates";
 import { useMessageKit, useMessageLang, useSendMessage } from "@/components/messages/message-kit";
-import { updateCustomerAction } from "@/app/(admin)/customers/actions";
+
 import { markReminderSentAction, undoLastReminderAction } from "@/app/(admin)/reminders/actions";
 
 export interface ReminderRow {
@@ -431,7 +433,7 @@ function EditCustomerDialog({
   onMobileChanged: (customerId: string) => void;
 }) {
   const router = useRouter();
-  const [saving, start] = useTransition();
+  const [saving, start] = useSafeTransition();
   const c = row?.customer ?? null;
 
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -447,7 +449,12 @@ function EditCustomerDialog({
       is_active: c.is_active,
     };
     start(async () => {
-      const res = await updateCustomerAction(c.id, input);
+      const res = await runOrQueue("updateCustomer", `Edit customer ${c.full_name}`, c.id, input);
+      if (isQueued(res)) {
+        toastQueued();
+        onClose();
+        return;
+      }
       if (!res.ok) {
         toast.error(res.error);
         return;

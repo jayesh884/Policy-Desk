@@ -11,21 +11,21 @@ import { cn } from "@/lib/utils/cn";
  */
 export type SelEntry = { n: string; h: string }; // label (policy number), holder
 
-export function createSelection(key: string) {
-  let cache: Map<string, SelEntry> | null = null;
+export function createSelection<E = SelEntry>(key: string) {
+  let cache: Map<string, E> | null = null;
   const listeners = new Set<() => void>();
-  const EMPTY = new Map<string, SelEntry>();
+  const EMPTY = new Map<string, E>();
 
-  const read = (): Map<string, SelEntry> => {
+  const read = (): Map<string, E> => {
     if (cache) return cache;
     try {
-      cache = new Map(Object.entries(JSON.parse(sessionStorage.getItem(key) ?? "{}") as Record<string, SelEntry>));
+      cache = new Map(Object.entries(JSON.parse(sessionStorage.getItem(key) ?? "{}") as Record<string, E>));
     } catch {
       cache = new Map();
     }
     return cache;
   };
-  const write = (next: Map<string, SelEntry>) => {
+  const write = (next: Map<string, E>) => {
     cache = next;
     try {
       sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(next)));
@@ -36,13 +36,13 @@ export function createSelection(key: string) {
   };
 
   const store = {
-    toggle(id: string, e: SelEntry, on: boolean) {
+    toggle(id: string, e: E, on: boolean) {
       const next = new Map(read());
       if (on) next.set(id, e);
       else next.delete(id);
       write(next);
     },
-    setMany(items: { id: string; e: SelEntry }[], on: boolean) {
+    setMany(items: { id: string; e: E }[], on: boolean) {
       const next = new Map(read());
       for (const it of items) {
         if (on) next.set(it.id, it.e);
@@ -55,7 +55,7 @@ export function createSelection(key: string) {
     },
   };
 
-  function useSel(): Map<string, SelEntry> {
+  function useSel(): Map<string, E> {
     return useSyncExternalStore(
       (l) => {
         listeners.add(l);

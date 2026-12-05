@@ -1,6 +1,8 @@
 "use client";
+import { isQueued, runOrQueue, toastQueued } from "@/lib/offline/outbox";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ImagePlus, Loader2, RotateCcw, Save, Trash2, Type } from "lucide-react";
 import { toast } from "sonner";
@@ -27,7 +29,7 @@ import {
   type TemplateSet,
 } from "@/lib/messages/templates";
 import { composeImage } from "@/lib/messages/send";
-import { removeMessageImageAction, resetTemplateAction, saveTemplateAction, setMessageImageOverlayAction, uploadMessageImageAction } from "@/app/(admin)/messages/actions";
+import { removeMessageImageAction, resetTemplateAction, setMessageImageOverlayAction, uploadMessageImageAction } from "@/app/(admin)/messages/actions";
 
 function preview(set: TemplateSet, kind: TemplateKind, lang: Lang): Composed {
   const month = new Date().toISOString().slice(0, 7) + "-01";
@@ -93,7 +95,7 @@ export function MessagesEditor({ templates, images, edited }: { templates: Templ
   const [kind, setKind] = useState<TemplateKind>("premium_due");
   const [lang, setLang] = useState<Lang>("en");
   const [drafts, setDrafts] = useState<TemplateSet>(templates);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const area = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => setDrafts(templates), [templates]);
@@ -120,7 +122,8 @@ export function MessagesEditor({ templates, images, edited }: { templates: Templ
   };
   const save = () =>
     start(async () => {
-      const r = await saveTemplateAction(kind, lang, draft);
+      const r = await runOrQueue("saveTemplate", `${info.label} message text`, kind, lang, draft);
+      if (isQueued(r)) return toastQueued();
       if (!r.ok) return void toast.error(r.error);
       toast.success(`${info.label} (${MSG_LANGS.find((l) => l.code === lang)!.label}) saved`);
       router.refresh();
@@ -270,7 +273,7 @@ function ImagesCard({ images }: { images: Partial<Record<ImageKind, MessageImage
 
 function ImageSlot({ kind, image }: { kind: ImageKind; image?: MessageImage }) {
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const input = useRef<HTMLInputElement>(null);
   const run = (fn: () => Promise<{ ok: boolean; error?: string }>, ok: string) =>
     start(async () => {

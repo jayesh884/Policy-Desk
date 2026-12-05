@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, GitMerge, Loader2 } from "lucide-react";
 import { formatDate } from "@/lib/utils/format";
@@ -17,7 +18,7 @@ export function MergeCustomerDialog({ sourceId, sourceName, sourceDob }: { sourc
   const [samePerson, setSamePerson] = useState(false);
   // Different DOBs mean different people (e.g. family members): those belong in a Family, not a merge.
   const dobDiffers = !!target && !!sourceDob && !!target.date_of_birth && target.date_of_birth !== sourceDob;
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
 
   const merge = () =>
     start(async () => {

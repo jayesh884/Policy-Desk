@@ -74,88 +74,88 @@ export const DEFAULT_TEMPLATES: Record<TemplateKind, Record<Lang, string>> = {
     en: `Namaste {name} ji 🙏
 
 {followup}
-This is a friendly reminder that your LIC premium is due.
+This is a gentle reminder that your LIC premium is due.
 
-*Policy No:* {policy_no}
-*Premium:* {premium} ({mode})
-*Due date:* {due_date} (F.U.P. {fup})
+Policy No: {policy_no}
+Premium: {premium} ({mode})
+*Due date: {due_date}*
 {total_due}
 
-You can pay at any LIC branch, online at licindia.in, or contact me and I will help you.
-If already paid, please ignore this message. Thank you!
+If you need any help with the payment, please let me know.
+If already paid, kindly ignore this message. Thank you.
 {signature}`,
     hi: `नमस्ते {name} जी 🙏
 
 {followup}
 यह एक विनम्र स्मरण है कि आपकी LIC पॉलिसी का प्रीमियम देय है।
 
-*पॉलिसी नं:* {policy_no}
-*प्रीमियम:* {premium} ({mode})
-*देय तिथि:* {due_date} (F.U.P. {fup})
+पॉलिसी नं: {policy_no}
+प्रीमियम: {premium} ({mode})
+*देय तिथि: {due_date}*
 {total_due}
 
-आप किसी भी LIC शाखा में, licindia.in पर ऑनलाइन, या मुझसे संपर्क करके भुगतान कर सकते हैं।
-यदि आपने भुगतान कर दिया है, तो कृपया इस संदेश को अनदेखा करें। धन्यवाद!
+भुगतान में किसी भी सहायता के लिए आप मुझसे संपर्क कर सकते हैं।
+यदि भुगतान हो चुका है, तो कृपया इस संदेश को अनदेखा करें। धन्यवाद।
 {signature}`,
     gu: `નમસ્તે {name} જી 🙏
 
 {followup}
 આ એક નમ્ર યાદી છે કે આપની LIC પૉલિસીનું પ્રીમિયમ ભરવાનું થયું છે.
 
-*પૉલિસી નં:* {policy_no}
-*પ્રીમિયમ:* {premium} ({mode})
-*ભરવાની તારીખ:* {due_date} (F.U.P. {fup})
+પૉલિસી નં: {policy_no}
+પ્રીમિયમ: {premium} ({mode})
+*ભરવાની તારીખ: {due_date}*
 {total_due}
 
-આપ કોઈપણ LIC શાખામાં, licindia.in પર ઓનલાઇન અથવા મારો સંપર્ક કરીને પ્રીમિયમ ભરી શકો છો.
-જો આપે પ્રીમિયમ ભરી દીધું હોય તો આ સંદેશને અવગણશો. આભાર!
+પ્રીમિયમ ભરવામાં કોઈ પણ મદદ માટે આપ મારો સંપર્ક કરી શકો છો.
+જો પ્રીમિયમ ભરાઈ ગયું હોય, તો કૃપા કરીને આ સંદેશને અવગણશો. આભાર.
 {signature}`,
   },
   premium_overdue: {
     en: `Namaste {name} ji 🙏
 
 {followup}
-Your LIC premium is *overdue*. Please pay it at the earliest to keep your policy active and avoid late fees.
+Your LIC premium is still pending. Kindly pay it at your earliest convenience so that your policy benefits continue without interruption.
 
-*Policy No:* {policy_no}
-*Premium:* {premium} ({mode})
-*Due date:* {due_date} (F.U.P. {fup})
+Policy No: {policy_no}
+Premium: {premium} ({mode})
+*Due date: {due_date}*
 {total_due}
 
-You can pay at any LIC branch, online at licindia.in, or contact me and I will help you.
-If already paid, please ignore this message. Thank you!
+If you need any help with the payment, please let me know.
+If already paid, kindly ignore this message. Thank you.
 {signature}`,
     hi: `नमस्ते {name} जी 🙏
 
 {followup}
-आपकी LIC पॉलिसी का प्रीमियम *बकाया* है। पॉलिसी चालू रखने और लेट फीस से बचने के लिए कृपया जल्द से जल्द भुगतान करें।
+आपकी LIC पॉलिसी का प्रीमियम अभी बाकी है। पॉलिसी के लाभ बिना रुकावट जारी रहें, इसके लिए कृपया आपकी सुविधा अनुसार जल्द भुगतान करें।
 
-*पॉलिसी नं:* {policy_no}
-*प्रीमियम:* {premium} ({mode})
-*देय तिथि:* {due_date} (F.U.P. {fup})
+पॉलिसी नं: {policy_no}
+प्रीमियम: {premium} ({mode})
+*देय तिथि: {due_date}*
 {total_due}
 
-आप किसी भी LIC शाखा में, licindia.in पर ऑनलाइन, या मुझसे संपर्क करके भुगतान कर सकते हैं।
-यदि आपने भुगतान कर दिया है, तो कृपया इस संदेश को अनदेखा करें। धन्यवाद!
+भुगतान में किसी भी सहायता के लिए आप मुझसे संपर्क कर सकते हैं।
+यदि भुगतान हो चुका है, तो कृपया इस संदेश को अनदेखा करें। धन्यवाद।
 {signature}`,
     gu: `નમસ્તે {name} જી 🙏
 
 {followup}
-આપની LIC પૉલિસીનું પ્રીમિયમ *બાકી* છે. પૉલિસી ચાલુ રાખવા અને લેટ ફીથી બચવા કૃપા કરીને વહેલી તકે ભરી દેશો.
+આપની LIC પૉલિસીનું પ્રીમિયમ હજુ બાકી છે. પૉલિસીના લાભ કોઈ અડચણ વગર ચાલુ રહે તે માટે કૃપા કરીને આપની અનુકૂળતાએ વહેલી તકે ભરી દેશો.
 
-*પૉલિસી નં:* {policy_no}
-*પ્રીમિયમ:* {premium} ({mode})
-*ભરવાની તારીખ:* {due_date} (F.U.P. {fup})
+પૉલિસી નં: {policy_no}
+પ્રીમિયમ: {premium} ({mode})
+*ભરવાની તારીખ: {due_date}*
 {total_due}
 
-આપ કોઈપણ LIC શાખામાં, licindia.in પર ઓનલાઇન અથવા મારો સંપર્ક કરીને પ્રીમિયમ ભરી શકો છો.
-જો આપે પ્રીમિયમ ભરી દીધું હોય તો આ સંદેશને અવગણશો. આભાર!
+પ્રીમિયમ ભરવામાં કોઈ પણ મદદ માટે આપ મારો સંપર્ક કરી શકો છો.
+જો પ્રીમિયમ ભરાઈ ગયું હોય, તો કૃપા કરીને આ સંદેશને અવગણશો. આભાર.
 {signature}`,
   },
   followup: {
-    en: "This is a gentle follow-up on my earlier message.",
-    hi: "यह मेरे पिछले संदेश का एक विनम्र स्मरण है।",
-    gu: "આ મારા અગાઉના સંદેશનું નમ્ર સ્મરણ છે.",
+    en: "Just a gentle follow-up on my earlier message.",
+    hi: "यह मेरे पिछले संदेश के संदर्भ में एक विनम्र स्मरण है।",
+    gu: "આ મારા અગાઉના સંદેશ સંદર્ભે એક નમ્ર યાદી છે.",
   },
   birthday: {
     en: `Happy Birthday {name} ji! 🎂🎉
@@ -231,9 +231,9 @@ export interface MessageKit {
 const SIGNATURE = [`— *${AGENT.name}*, ${AGENT.designation}`, AGENT.phones.map(formatPhone).join(" / "), AGENT.email].join("\n");
 
 const LABELS: Record<Lang, { totalDue: (n: number, amt: string) => string; amount: (amt: string) => string; policy: string; due: string; on: string }> = {
-  en: { totalDue: (n, a) => `*Total due:* ${n} installments · ${a}`, amount: (a) => `*Amount (approx.):* ${a}`, policy: "Policy", due: "Due", on: "on" },
-  hi: { totalDue: (n, a) => `*कुल बकाया:* ${n} किस्तें · ${a}`, amount: (a) => `*राशि (लगभग):* ${a}`, policy: "पॉलिसी", due: "देय", on: "" },
-  gu: { totalDue: (n, a) => `*કુલ બાકી:* ${n} હપ્તા · ${a}`, amount: (a) => `*રકમ (અંદાજે):* ${a}`, policy: "પૉલિસી", due: "ભરવાની તારીખ", on: "" },
+  en: { totalDue: (n, a) => `Total payable: ${n} installments · ${a}`, amount: (a) => `*Amount (approx.):* ${a}`, policy: "Policy", due: "Due", on: "on" },
+  hi: { totalDue: (n, a) => `कुल देय राशि: ${n} किस्तें · ${a}`, amount: (a) => `*राशि (लगभग):* ${a}`, policy: "पॉलिसी", due: "देय", on: "" },
+  gu: { totalDue: (n, a) => `કુલ ભરવાની રકમ: ${n} હપ્તા · ${a}`, amount: (a) => `*રકમ (અંદાજે):* ${a}`, policy: "પૉલિસી", due: "ભરવાની તારીખ", on: "" },
 };
 
 function ordinal(n: number): string {

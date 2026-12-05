@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -17,7 +18,7 @@ import type { LeadKind } from "@/lib/leads/schema";
 export function NewLeadButton({ className, size = "default", label = "Create New Lead" }: { className?: string; size?: "default" | "lg" | "sm"; label?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [picked, setPicked] = useState<LeadKind | null>(null);
   const create = (kind: LeadKind) => {
     setPicked(kind);
@@ -74,7 +75,7 @@ export function NewLeadButton({ className, size = "default", label = "Create New
 /** Edit / Duplicate / Delete / Export PDF for one lead row. */
 export function LeadRowMenu({ id, name }: { id: string; name: string }) {
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [exportOpen, setExportOpen] = useState(false);
   const duplicate = () =>
     start(async () => {

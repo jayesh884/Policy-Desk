@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
@@ -25,7 +26,7 @@ export function RevertFupButton({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   if (!fup) return null;
 
   const confirm = () =>

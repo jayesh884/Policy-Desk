@@ -1,13 +1,15 @@
 "use client";
+import { isQueued, runOrQueue, toastQueued } from "@/lib/offline/outbox";
 
-import { useState, useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Pencil, Ruler, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from "@/components/ui/primitives";
 import { bmi } from "@/lib/leads/schema";
-import { setHeightWeightAction } from "@/app/(admin)/policies/value-actions";
+
 
 /** Height / weight as on LIC's record, kept for revivals; editable in place. */
 export function HeightWeightCard({ policyId, height, weight }: { policyId: string; height: number | null; weight: number | null }) {
@@ -15,10 +17,14 @@ export function HeightWeightCard({ policyId, height, weight }: { policyId: strin
   const [edit, setEdit] = useState(false);
   const [h, setH] = useState(height?.toString() ?? "");
   const [w, setW] = useState(weight?.toString() ?? "");
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const save = () =>
     start(async () => {
-      const res = await setHeightWeightAction(policyId, h, w);
+      const res = await runOrQueue("setHeightWeight", "Height / weight", policyId, h, w);
+      if (isQueued(res)) {
+        setEdit(false);
+        return toastQueued();
+      }
       if (!res.ok) return void toast.error(res.error);
       toast.success("Height / weight saved");
       setEdit(false);

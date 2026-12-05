@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CalendarCheck2, CalendarClock, CheckCircle2, Clock3, History, Loader2, ScrollText, XCircle } from "lucide-react";
@@ -134,7 +135,7 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
   const [showNext, setShowNext] = useState(false);
   const [paymentDate, setPaymentDate] = useState("");
   const [note, setNote] = useState("");
-  const [sending, startSend] = useTransition();
+  const [sending, startSend] = useSafeTransition();
   const router = useRouter();
   useEffect(() => {
     setShowNext(false);

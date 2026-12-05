@@ -14,6 +14,7 @@ export async function ImportTypePage({
   uploadTitle,
   uploadDescription,
   rules,
+  actions,
 }: {
   type: ImportType;
   title: string;
@@ -23,6 +24,8 @@ export async function ImportTypePage({
   uploadTitle: string;
   uploadDescription: string;
   rules: React.ReactNode[];
+  /** Buttons in the page header (e.g. a template download). */
+  actions?: React.ReactNode;
 }) {
   const { supabase } = await requireAdmin();
   const { data } = await supabase
@@ -34,7 +37,7 @@ export async function ImportTypePage({
 
   return (
     <>
-      <PageHeader title={title} description={description} />
+      <PageHeader title={title} description={description} actions={actions} />
       <div className="grid gap-4 xl:grid-cols-5">
         <div className="min-w-0 space-y-4 xl:col-span-3">
           <UploadCard type={type} accept={accept} multiple={multiple} title={uploadTitle} description={uploadDescription} />

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, ScrollText, UserRound } from "lucide-react";
 import { toast } from "sonner";
@@ -15,7 +16,7 @@ import { createCustomerWithPolicyAction } from "@/app/(admin)/policies/actions";
 /** Add customer with all details: profile + first policy. Required: name, DOB, policy number. */
 export function NewCustomerForm({ agencyCodes }: { agencyCodes: string[] }) {
   const router = useRouter();
-  const [saving, start] = useTransition();
+  const [saving, start] = useSafeTransition();
   const [agency, setAgency] = useState(agencyCodes[0] ?? "");
   const [mode, setMode] = useState("");
   const [planTerm, setPlanTerm] = useState("");

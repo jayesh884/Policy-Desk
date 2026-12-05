@@ -9,7 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/primitives";
 import { customerSchema, type CustomerInput } from "@/lib/validations/customer";
 import { DatePicker } from "@/components/ui/date-picker";
-import { createCustomerAction, updateCustomerAction } from "@/app/(admin)/customers/actions";
+import { createCustomerAction } from "@/app/(admin)/customers/actions";
+import { useFormDraft } from "@/lib/offline/draft";
+import { isNetworkError, isQueued, runOrQueue } from "@/lib/offline/outbox";
+import { reportActionError } from "@/lib/hooks/use-safe-transition";
 
 export function CustomerForm({ customerId, defaults }: { customerId?: string; defaults?: Partial<CustomerInput> }) {
   const router = useRouter();
@@ -18,6 +21,8 @@ export function CustomerForm({ customerId, defaults }: { customerId?: string; de
     control,
     handleSubmit,
     getValues,
+    watch,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<CustomerInput>({
     resolver: zodResolver(customerSchema) as never,
@@ -32,17 +37,32 @@ export function CustomerForm({ customerId, defaults }: { customerId?: string; de
     },
   });
 
+  const clearDraft = useFormDraft(`customer:${customerId ?? "new"}`, watch, reset);
+
   const onSubmit = async () => {
     // Raw inputs; the server validates them with the same schema.
     const input = getValues();
-    const res = customerId ? await updateCustomerAction(customerId, input) : await createCustomerAction(input);
-    if (!res.ok) {
-      toast.error(res.error);
-      return;
+    try {
+      const res = customerId
+        ? await runOrQueue("updateCustomer", `Edit customer ${input.full_name}`, customerId, input)
+        : await createCustomerAction(input);
+      if (isQueued(res)) {
+        clearDraft();
+        toast.info("No internet. The change is saved on this phone and will sync automatically.", { duration: 8000 });
+        return;
+      }
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      clearDraft();
+      toast.success(customerId ? "Customer updated" : "Customer created");
+      router.push(`/customers/${customerId ?? (res.data as { id: string }).id}`);
+      router.refresh();
+    } catch (e) {
+      if (isNetworkError(e)) toast.error("No internet. The customer was not created yet; what you typed is kept on this phone. Try again when online.", { duration: 10000 });
+      else reportActionError(e);
     }
-    toast.success(customerId ? "Customer updated" : "Customer created");
-    router.push(`/customers/${customerId ?? (res.data as { id: string }).id}`);
-    router.refresh();
   };
 
   const err = (k: keyof CustomerInput) =>

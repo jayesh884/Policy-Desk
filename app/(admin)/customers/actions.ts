@@ -236,7 +236,7 @@ export async function searchCustomersAction(q: string): Promise<{ id: string; fu
   if (term.length < 2) return [];
   const query = ctx.supabase
     .from("customers")
-    .select("id, full_name, date_of_birth, mobile_number")
+    .select("id, full_name, date_of_birth, mobile_number, email")
     .eq("is_active", true)
     .limit(10);
   const { data } = /^\d+$/.test(term)

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Link2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -19,7 +20,7 @@ export function LinkCustomerDialog({ policyId, holderName, linked }: { policyId:
   const [name, setName] = useState(holderName);
   const [dob, setDob] = useState("");
   const [mobile, setMobile] = useState("");
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
 
   const save = () =>
     start(async () => {

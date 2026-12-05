@@ -1,12 +1,14 @@
 "use client";
+import { isQueued, runOrQueue, toastQueued } from "@/lib/offline/outbox";
 
-import { useState, useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+import { useState } from "react";
 import { Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/primitives";
 import { DatePicker } from "@/components/ui/date-picker";
-import { saveAgentSettingsAction } from "@/app/(admin)/settings/actions";
+
 
 export interface AgentDetails {
   agent_name: string;
@@ -20,11 +22,12 @@ export interface AgentDetails {
 /** Saved once; printed on every lead PDF. */
 export function AgentDetailsForm({ initial }: { initial: AgentDetails }) {
   const [v, setV] = useState(initial);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const set = (k: keyof AgentDetails) => (e: React.ChangeEvent<HTMLInputElement>) => setV((s) => ({ ...s, [k]: e.target.value }));
   const save = () =>
     start(async () => {
-      const res = await saveAgentSettingsAction(v);
+      const res = await runOrQueue("saveAgentSettings", "Agent details", v);
+      if (isQueued(res)) return toastQueued();
       if (res.ok) toast.success("Agent details saved");
       else toast.error(res.error);
     });

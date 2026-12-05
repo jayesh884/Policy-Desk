@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -71,7 +72,7 @@ export function LeadWizard({
   const [jumpOpen, setJumpOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [convertOpen, setConvertOpen] = useState(false);
-  const [completing, startComplete] = useTransition();
+  const [completing, startComplete] = useSafeTransition();
   const first = useRef(true);
   const top = useRef<HTMLDivElement>(null);
 

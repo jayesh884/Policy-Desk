@@ -1,6 +1,8 @@
 "use client";
+import { isQueued, runOrQueue, toastQueued } from "@/lib/offline/outbox";
 
-import { useEffect, useState, useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Flag, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -9,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input, Label } from "@/components/ui/primitives";
 import { MANUAL_STATUSES } from "@/lib/utils/policy-status";
 import { cn } from "@/lib/utils/cn";
-import { setManualStatusAction } from "@/app/(admin)/policies/actions";
+
 
 const CHOICES: { value: string; label: string; hint: string }[] = [
   ...Object.entries(MANUAL_STATUSES).map(([value, s]) => ({ value, label: s.label, hint: s.detail })),
@@ -35,7 +37,7 @@ export function ManualStatusDialog({
   const router = useRouter();
   const [value, setValue] = useState(current ?? "SURRENDERED");
   const [note, setNote] = useState(currentNote ?? "");
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
 
   useEffect(() => {
     if (open) {
@@ -46,7 +48,13 @@ export function ManualStatusDialog({
 
   const save = () =>
     start(async () => {
-      const res = await setManualStatusAction(ids, value || null, note);
+      const res = await runOrQueue("setManualStatus", `Status for ${ids.length} ${ids.length === 1 ? "policy" : "policies"}`, ids, value || null, note);
+      if (isQueued(res)) {
+        toastQueued();
+        onOpenChange(false);
+        onDone?.();
+        return;
+      }
       if (!res.ok) {
         toast.error(res.error, { duration: 8000 });
         return;

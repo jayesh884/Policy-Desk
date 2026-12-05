@@ -1,6 +1,8 @@
 "use client";
+import { isQueued, runOrQueue, toastQueued } from "@/lib/offline/outbox";
 
-import { useEffect, useState, useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import * as Switch from "@radix-ui/react-switch";
 import { ChevronDown, Eye, EyeOff, Landmark, Loader2, Pencil, Plus, RotateCcw, Trash2, Wallet } from "lucide-react";
@@ -13,7 +15,7 @@ import { formatDate, formatINR } from "@/lib/utils/format";
 import { todayIst } from "@/lib/utils/policy-status";
 import { cn } from "@/lib/utils/cn";
 import { VALUE_KINDS, VALUE_LABEL, currentValues, sortEntries, type ValueEntry, type ValueKind } from "@/lib/policy-values";
-import { deleteValueEntryAction, saveValueEntryAction, setLoanClosedAction, setValueVisibilityAction } from "@/app/(admin)/policies/value-actions";
+import { deleteValueEntryAction, saveValueEntryAction } from "@/app/(admin)/policies/value-actions";
 
 const TONE: Record<ValueKind, { bar: string; chip: string; on: string }> = {
   MATURITY: { bar: "bg-blue-500", chip: "bg-blue-50 text-blue-600 ring-blue-100", on: "border-blue-300 bg-blue-50/40" },
@@ -97,14 +99,15 @@ function ValuePanel({
   loanClosedOn: string | null;
 }) {
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [dialog, setDialog] = useState<{ entry: ValueEntry | null } | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const closed = kind === "LOAN" && !!loanClosedOn;
 
   const toggle = (on: boolean) =>
     start(async () => {
-      const res = await setValueVisibilityAction(policyId, kind, on);
+      const res = await runOrQueue("setValueVisibility", `${VALUE_LABEL[kind]} ${on ? "shown" : "hidden"}`, policyId, kind, on);
+      if (isQueued(res)) return toastQueued();
       if (!res.ok) return void toast.error(res.error);
       toast.success(`${VALUE_LABEL[kind]} ${on ? "shown to" : "hidden from"} the customer`);
       router.refresh();
@@ -112,7 +115,8 @@ function ValuePanel({
 
   const setClosed = (on: boolean) =>
     start(async () => {
-      const res = await setLoanClosedAction(policyId, on ? todayIst() : null);
+      const res = await runOrQueue("setLoanClosed", on ? "Loan marked closed" : "Loan reopened", policyId, on ? todayIst() : null);
+      if (isQueued(res)) return toastQueued();
       if (!res.ok) return void toast.error(res.error);
       toast.success(on ? "Loan marked closed" : "Loan reopened");
       router.refresh();
@@ -282,7 +286,7 @@ function ValueEntryDialog({
   prefill: ReturnType<typeof currentValues>[ValueKind] | null;
 }) {
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [amount, setAmount] = useState("");
   const [interest, setInterest] = useState("");
   const [loanDate, setLoanDate] = useState("");

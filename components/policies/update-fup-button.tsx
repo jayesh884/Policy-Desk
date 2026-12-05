@@ -1,6 +1,8 @@
 "use client";
+import { isQueued, runOrQueue, toastQueued } from "@/lib/offline/outbox";
 
-import { useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+
 import { useRouter } from "next/navigation";
 import { CalendarCheck2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -8,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { formatDate, formatMonth } from "@/lib/utils/format";
 import { dueDateFromFup, nextFupMonth } from "@/lib/utils/normalize";
-import { markPremiumPaidAction } from "@/app/(admin)/policies/actions";
+
 
 /** "Mark premium paid" — advances F.U.P. by one installment of the payment mode. */
 export function UpdateFupButton({
@@ -23,7 +25,7 @@ export function UpdateFupButton({
   doc: string | null;
 }) {
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const next = nextFupMonth(fup, mode);
   if (!fup) return null;
 
@@ -48,7 +50,8 @@ export function UpdateFupButton({
       disabled={pending || !next}
       onConfirm={() =>
         start(async () => {
-          const res = await markPremiumPaidAction(policyId, fup);
+          const res = await runOrQueue("markPremiumPaid", `Premium paid (F.U.P. ${formatMonth(fup)})`, policyId, fup);
+          if (isQueued(res)) return toastQueued();
           if (!res.ok) toast.error(res.error);
           else {
             toast.success(`F.U.P. updated to ${formatMonth(res.data!.fup)}`);

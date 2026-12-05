@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRightLeft, Download, FileDown, Loader2, Share2 } from "lucide-react";
@@ -122,7 +123,7 @@ export function ConvertDialog({
   onOpenChange: (o: boolean) => void;
 }) {
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [policyNo, setPolicyNo] = useState("");
   const [agency, setAgency] = useState(agencyCodes[0] ?? "");
   const [doc, setDoc] = useState("");

@@ -19,6 +19,14 @@ const TRACKED = [
   "payment_mode",
   "premium_amount",
   "policy_status",
+  "agency_code",
+  "policy_number",
+  "maturity_amount",
+  "age100_benefit",
+  "last_premium_date",
+  "nominee_name",
+  "nominee_relation",
+  "nominee_age",
 ] as const;
 
 function addYearsIso(iso: string, years: number): string {
@@ -47,6 +55,12 @@ function toRow(v: ReturnType<typeof policySchema.parse>) {
     payment_mode: v.payment_mode ?? null,
     premium_amount: v.premium_amount ?? null,
     policy_status: v.policy_status ?? null,
+    maturity_amount: v.maturity_amount ?? null,
+    age100_benefit: v.age100_benefit ?? null,
+    last_premium_date: v.last_premium_date ?? null,
+    nominee_name: v.nominee_name ?? null,
+    nominee_relation: v.nominee_relation ?? null,
+    nominee_age: v.nominee_age ?? null,
   };
 }
 
@@ -162,6 +176,43 @@ export async function createCustomerWithPolicyAction(input: {
 }
 
 /** Manual correction. A reason is mandatory and every changed field is written to history. */
+/** Returns how many contact fields changed, or an error message. `undefined` values are left alone. */
+async function saveContact(
+  ctx: Awaited<ReturnType<typeof requireAdminAction>>,
+  customerId: string | null,
+  mobile: string | null | undefined,
+  email: string | null | undefined,
+  reason: string,
+): Promise<number | string> {
+  if (!customerId || (mobile === undefined && email === undefined)) return 0;
+  const { data: c } = await ctx.supabase.from("customers").select("mobile_number, email").eq("id", customerId).maybeSingle();
+  if (!c) return 0;
+  const next: Record<string, string | null> = {};
+  if (mobile !== undefined && (c.mobile_number ?? null) !== mobile) next.mobile_number = mobile;
+  if (email !== undefined && (c.email ?? null) !== email) next.email = email;
+  const keys = Object.keys(next);
+  if (!keys.length) return 0;
+  const { error } = await ctx.supabase.from("customers").update(next).eq("id", customerId);
+  if (error) return error.message;
+  const { data: pols } = await ctx.supabase.from("policies").select("id").eq("customer_id", customerId);
+  const rows = (pols ?? []).flatMap((p) =>
+    keys.map((k) => ({
+      policy_id: p.id,
+      customer_id: customerId,
+      field_name: `customer.${k}`,
+      previous_value: (c as Record<string, string | null>)[k] ?? null,
+      new_value: next[k],
+      updated_by: ctx.userId,
+      update_reason: `Manual correction: ${reason}`,
+    })),
+  );
+  if (rows.length) await ctx.supabase.from("policy_update_history").insert(rows);
+  await writeAudit(ctx, "customer.updated", "customer", customerId, { fields: keys, from: "policy correction" });
+  revalidatePath(`/customers/${customerId}`);
+  revalidatePath("/customers");
+  return keys.length;
+}
+
 export async function updatePolicyAction(id: string, input: PolicyInput): Promise<ActionResult> {
   const parsed = policySchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -172,15 +223,45 @@ export async function updatePolicyAction(id: string, input: PolicyInput): Promis
     if (!before) return { ok: false, error: "Policy not found" };
 
     const row = toRow(parsed.data);
-    if (row.agency_code !== before.agency_code || row.policy_number !== before.policy_number) {
-      return { ok: false, error: "Agency code and policy number cannot be changed. Create a new policy instead." };
+    // Policy No. + Agency Code identify a policy: a corrected number must not belong to another policy.
+    const keyChanged = row.agency_code !== before.agency_code || row.policy_number !== before.policy_number;
+    if (keyChanged) {
+      const { data: clash } = await ctx.supabase
+        .from("policies")
+        .select("id, policyholder_name")
+        .eq("agency_code", row.agency_code)
+        .eq("policy_number", row.policy_number)
+        .neq("id", id)
+        .maybeSingle();
+      if (clash) return { ok: false, error: `Policy ${row.policy_number} (agency ${row.agency_code}) already exists for ${clash.policyholder_name}. Policy numbers must be unique.` };
     }
     const changed = TRACKED.filter((k) => String(before[k] ?? "") !== String((row as Record<string, unknown>)[k] ?? "") &&
       !(typeof before[k] === "number" && Number(before[k]) === Number((row as Record<string, unknown>)[k])));
-    if (changed.length === 0) return { ok: true };
+
+    // Mobile / email live on the linked customer: update them there (with history on all their policies).
+    const contactChanged = await saveContact(ctx, row.customer_id, parsed.data.contact_mobile, parsed.data.contact_email, parsed.data.reason!);
+    if (typeof contactChanged === "string") return { ok: false, error: contactChanged };
+    if (changed.length === 0) {
+      revalidatePath(`/policies/${id}`);
+      return { ok: true };
+    }
 
     const { error } = await ctx.supabase.from("policies").update(row).eq("id", id);
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      if (/policies_agency_policy_unique/.test(error.message)) return { ok: false, error: `Policy ${row.policy_number} already exists. Policy numbers must be unique.` };
+      return { ok: false, error: error.message };
+    }
+    if (keyChanged) {
+      // Due-list and commission rows are matched by agency code + policy number: move them along.
+      for (const table of ["premium_due_entries", "commission_entries"] as const) {
+        const { error: moveErr } = await ctx.supabase
+          .from(table)
+          .update({ agency_code: row.agency_code, policy_number: row.policy_number })
+          .eq("agency_code", before.agency_code)
+          .eq("policy_number", before.policy_number);
+        if (moveErr) return { ok: false, error: `Policy saved, but its ${table === "premium_due_entries" ? "due-list" : "commission"} rows could not be moved: ${moveErr.message}` };
+      }
+    }
 
     await ctx.supabase.from("policy_update_history").insert(
       changed.map((k) => ({
@@ -373,6 +454,158 @@ export async function setManualStatusAction(ids: string[], status: string | null
     revalidatePath("/dues");
     revalidatePath("/reminders");
     return { ok: true, data: { updated } };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * Bulk "premium paid" from the Dues page: each ticked policy's F.U.P. moves forward by one
+ * installment of its payment mode. `items` carries the F.U.P. the agent saw, so a policy whose
+ * F.U.P. changed meanwhile is skipped instead of being moved twice.
+ */
+export async function bulkMarkPremiumPaidAction(
+  items: { id: string; fup: string }[],
+): Promise<ActionResult<{ updated: number; skipped: { policy_number: string; reason: string }[] }>> {
+  const seen = new Map<string, string>();
+  for (const it of items ?? []) {
+    if (/^[0-9a-f-]{36}$/.test(it?.id ?? "") && /^\d{4}-\d{2}-01$/.test(it?.fup ?? "")) seen.set(it.id, it.fup);
+  }
+  if (!seen.size) return { ok: false, error: "Select at least one policy." };
+  if (seen.size > 2000) return { ok: false, error: "Too many policies at once (max 2000)." };
+  try {
+    const ctx = await requireAdminAction();
+    const { hasPremiumDue } = await import("@/lib/utils/policy-status");
+    const ids = [...seen.keys()];
+    let updated = 0;
+    const skipped: { policy_number: string; reason: string }[] = [];
+
+    // Small batches keep each write short (no long locks on the live table).
+    for (let i = 0; i < ids.length; i += 200) {
+      const part = ids.slice(i, i + 200);
+      const { data: rows, error: readErr } = await ctx.supabase
+        .from("policies")
+        .select("id, customer_id, policy_number, first_unpaid_premium, payment_mode, date_of_commencement, premium_paying_term, maturity_date, policy_status, manual_status")
+        .in("id", part);
+      if (readErr) return { ok: false, error: readErr.message };
+      const found = new Set((rows ?? []).map((p) => p.id));
+      for (const id of part) if (!found.has(id)) skipped.push({ policy_number: "—", reason: "Policy not found" });
+
+      // Policies sharing the same F.U.P. and mode get the same new F.U.P.: one update per group.
+      type Row = NonNullable<typeof rows>[number];
+      const groups = new Map<string, { from: string; to: string; mode: string; list: Row[] }>();
+      for (const p of rows ?? []) {
+        if (!p.first_unpaid_premium) {
+          skipped.push({ policy_number: p.policy_number, reason: "No F.U.P." });
+          continue;
+        }
+        if (p.first_unpaid_premium !== seen.get(p.id)) {
+          skipped.push({ policy_number: p.policy_number, reason: "F.U.P. changed meanwhile" });
+          continue;
+        }
+        if (!hasPremiumDue(p)) {
+          skipped.push({ policy_number: p.policy_number, reason: "No premium due" });
+          continue;
+        }
+        const next = nextFupMonth(p.first_unpaid_premium, p.payment_mode);
+        if (!next) {
+          skipped.push({ policy_number: p.policy_number, reason: "Payment mode missing" });
+          continue;
+        }
+        const key = `${p.first_unpaid_premium}|${p.payment_mode}`;
+        const g = groups.get(key) ?? { from: p.first_unpaid_premium, to: next, mode: p.payment_mode!, list: [] as Row[] };
+        g.list.push(p);
+        groups.set(key, g);
+      }
+
+      for (const g of groups.values()) {
+        const { data: done, error } = await ctx.supabase
+          .from("policies")
+          .update({ first_unpaid_premium: g.to, first_unpaid_premium_source: "Updated by agent (premium paid)" })
+          .in("id", g.list.map((p) => p.id))
+          .eq("first_unpaid_premium", g.from)
+          .select("id");
+        if (error) return { ok: false, error: error.message };
+        const doneIds = new Set((done ?? []).map((d) => d.id));
+        for (const p of g.list) if (!doneIds.has(p.id)) skipped.push({ policy_number: p.policy_number, reason: "F.U.P. changed meanwhile" });
+        const moved = g.list.filter((p) => doneIds.has(p.id));
+        if (!moved.length) continue;
+        await ctx.supabase.from("policy_update_history").insert(
+          moved.map((p) => ({
+            policy_id: p.id,
+            customer_id: p.customer_id,
+            field_name: "policy.first_unpaid_premium",
+            previous_value: g.from,
+            new_value: g.to,
+            updated_by: ctx.userId,
+            update_reason: `Premium marked paid by agent (${g.mode} installment, bulk)`,
+          })),
+        );
+        updated += moved.length;
+      }
+    }
+
+    await writeAudit(ctx, "policy.premium_marked_paid_bulk", "policy", ids.length === 1 ? ids[0] : null, {
+      policies: ids.length,
+      updated,
+      skipped: skipped.length,
+    });
+    revalidatePath("/dues");
+    revalidatePath("/dashboard");
+    revalidatePath("/policies");
+    revalidatePath("/reminders");
+    return { ok: true, data: { updated, skipped } };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export type BulkFupPreviewRow = {
+  id: string;
+  policy_number: string;
+  name: string;
+  mode: string | null;
+  fup: string | null;
+  next: string | null;
+  /** Why this policy will be skipped (null = it will be updated). */
+  reason: string | null;
+};
+
+/** Fresh data for the Bulk F.U.P. popup: one read per 200 ticked policies, nothing is changed. */
+export async function previewBulkFupAction(ids: string[]): Promise<ActionResult<{ rows: BulkFupPreviewRow[] }>> {
+  const clean = [...new Set(ids ?? [])].filter((id) => /^[0-9a-f-]{36}$/.test(id));
+  if (!clean.length) return { ok: false, error: "Select at least one policy." };
+  if (clean.length > 2000) return { ok: false, error: "Too many policies at once (max 2000)." };
+  try {
+    const ctx = await requireAdminAction();
+    const { hasPremiumDue } = await import("@/lib/utils/policy-status");
+    const parts: string[][] = [];
+    for (let i = 0; i < clean.length; i += 200) parts.push(clean.slice(i, i + 200));
+    const results = await Promise.all(
+      parts.map((part) =>
+        ctx.supabase
+          .from("policies")
+          .select("id, policy_number, policyholder_name, first_unpaid_premium, payment_mode, date_of_commencement, premium_paying_term, maturity_date, policy_status, manual_status")
+          .in("id", part),
+      ),
+    );
+    const rows: BulkFupPreviewRow[] = [];
+    for (const r of results) {
+      if (r.error) return { ok: false, error: r.error.message };
+      for (const p of r.data ?? []) {
+        const next = nextFupMonth(p.first_unpaid_premium, p.payment_mode);
+        const reason = !p.first_unpaid_premium
+          ? "No F.U.P."
+          : !hasPremiumDue(p)
+            ? "No premium due"
+            : !next
+              ? "Payment mode missing"
+              : null;
+        rows.push({ id: p.id, policy_number: p.policy_number, name: p.policyholder_name, mode: p.payment_mode, fup: p.first_unpaid_premium, next: reason ? null : next, reason });
+      }
+    }
+    rows.sort((a, b) => a.name.localeCompare(b.name) || a.policy_number.localeCompare(b.policy_number));
+    return { ok: true, data: { rows } };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

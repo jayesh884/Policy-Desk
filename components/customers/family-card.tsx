@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Crown, Loader2, Plus, Search, UserMinus, Users } from "lucide-react";
@@ -63,7 +64,7 @@ export function FamilyCard({
   pdfExtras?: PdfExtra[];
 }) {
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [open, setOpen] = useState(false);
   const head = members.find((m) => m.is_head);
   const hasFamily = members.length > 1;

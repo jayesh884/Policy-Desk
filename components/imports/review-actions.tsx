@@ -1,6 +1,7 @@
 "use client";
 
-import { useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+
 import { useRouter } from "next/navigation";
 import { CheckCheck, Loader2, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -24,7 +25,7 @@ export function ReviewActions({
   impactText: string;
 }) {
   const router = useRouter();
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
 
   const run = (fn: () => Promise<{ ok: boolean; error?: string }>, success: string) =>
     start(async () => {

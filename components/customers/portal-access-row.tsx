@@ -1,6 +1,8 @@
 "use client";
+import { isQueued, runOrQueue, toastQueued } from "@/lib/offline/outbox";
 
-import { useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as Switch from "@radix-ui/react-switch";
@@ -11,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils/cn";
 import { formatDate, formatDateTime } from "@/lib/utils/format";
-import { enableAllPortalAccessAction, setPortalAccessAction } from "@/app/(admin)/portal-access/actions";
+import { enableAllPortalAccessAction } from "@/app/(admin)/portal-access/actions";
 
 export interface PortalRow {
   id: string;
@@ -25,12 +27,13 @@ export interface PortalRow {
 
 export function PortalAccessRow({ c }: { c: PortalRow }) {
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const missing = !c.date_of_birth ? "No DOB" : c.policy_count === 0 ? "No policies" : null;
 
   const save = (enabled: boolean) =>
     start(async () => {
-      const res = await setPortalAccessAction(c.id, enabled);
+      const res = await runOrQueue("setPortalAccess", `Portal access for ${c.full_name}`, c.id, enabled);
+      if (isQueued(res)) return toastQueued();
       if (!res.ok) toast.error(res.error);
       else {
         toast.success(enabled ? `Portal access enabled for ${c.full_name}` : `Portal access disabled for ${c.full_name}`);
@@ -77,7 +80,7 @@ export function PortalAccessRow({ c }: { c: PortalRow }) {
 
 export function EnableAllButton({ eligible }: { eligible: number }) {
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <ConfirmDialog
       title="Enable portal access for all customers?"

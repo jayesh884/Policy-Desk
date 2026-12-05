@@ -12,6 +12,7 @@ export interface PickedCustomer {
   full_name: string;
   date_of_birth: string | null;
   mobile_number: string | null;
+  email?: string | null;
 }
 
 export function CustomerPicker({

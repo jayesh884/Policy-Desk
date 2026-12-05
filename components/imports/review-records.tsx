@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useSafeTransition } from "@/lib/hooks/use-safe-transition";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowRight, Check, Info, Loader2, X, XCircle } from "lucide-react";
@@ -86,7 +87,7 @@ export function ReviewRecords({
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
 
   const decide = (ids: string[], decision: "APPROVED" | "REJECTED") => {
     setBusyId(ids.length === 1 ? ids[0] : "bulk");

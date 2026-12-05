@@ -13,7 +13,8 @@ import { createServiceClient } from "@/lib/supabase/service";
  * Data rows are inserted with jsonb_populate_recordset(...) so every column type round-trips
  * exactly, and with ON CONFLICT DO NOTHING so the file can be run again safely. Everything runs
  * in one transaction: if any statement fails, nothing is changed.
- * Not included: short-lived tables (customer_sessions, rate_limits) and uploaded files in Storage.
+ * Not included: short-lived tables (customer_sessions, rate_limits). Uploaded Storage files are
+ * added by the ZIP backup on the Backup page (see app/(admin)/backup/files/route.ts).
  */
 
 /** Restore order follows the foreign keys (parents first). */

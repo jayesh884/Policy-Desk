@@ -10,6 +10,7 @@ import { dueDateFromFup, PAYMENT_MODES } from "@/lib/utils/normalize";
 import { buildHref, pageParam, sanitizeSearch } from "@/lib/utils/search";
 import { cn } from "@/lib/utils/cn";
 import { FLAG_LABEL } from "@/lib/constants";
+import { BulkFupButton, DuesPageTick, DuesSelectionBar, DuesTick } from "@/components/dues/dues-selection";
 
 export const metadata = { title: "Upcoming Dues" };
 const PAGE_SIZE = 50;
@@ -193,6 +194,7 @@ export default async function DuesPage({
             { name: "mode", label: "All modes", multi: true, options: PAYMENT_MODES.map((m) => ({ value: m, label: m })) },
           ]}
           dateRange={{ from: "from", to: "to", label: "Due date" }}
+          actions={<BulkFupButton className="ml-auto" />}
         />
         {byDate && (
           <p className="flex items-center gap-2 border-t border-blue-100 bg-blue-50 px-4 py-2 text-xs text-blue-800 md:px-5">
@@ -219,6 +221,7 @@ export default async function DuesPage({
           <p className="p-6 text-sm text-destructive">{error.message}</p>
         ) : shown.length ? (
           <>
+            <DuesPageTick ids={shown.map((p) => p.id)} />
             <ul className="divide-y border-t">
               {shown.map((p) => {
                 const due = dueDateFromFup(p.first_unpaid_premium, p.date_of_commencement);
@@ -226,15 +229,14 @@ export default async function DuesPage({
                 const mobile = p.customers?.mobile_number;
                 const fromDueList = p.due_list_month && p.due_list_month >= addMonths(month, -1);
                 return (
-                  <li key={p.id}>
+                  <li key={p.id} className={cn("relative flex items-stretch", urgencyOf(p.first_unpaid_premium) === "overdue" && "bg-rose-50/40")}>
+                    <span aria-hidden className={cn("pointer-events-none absolute inset-y-2 left-0 w-1 rounded-r-full", u.bar)} />
+                    {/* Tick sits outside the row link: a near miss never opens the policy. */}
+                    <DuesTick id={p.id} label={p.policyholder_name} />
                     <Link
                       href={`/policies/${p.id}`}
-                      className={cn(
-                        "relative flex flex-col gap-2 py-3 pl-5 pr-4 hover:bg-muted/40 sm:flex-row sm:items-center md:pl-6 md:pr-5",
-                        urgencyOf(p.first_unpaid_premium) === "overdue" && "bg-rose-50/40",
-                      )}
+                      className="flex min-w-0 flex-1 flex-col gap-2 py-3 pl-1 pr-4 hover:bg-muted/40 sm:flex-row sm:items-center md:pr-5"
                     >
-                      <span aria-hidden className={cn("absolute inset-y-2 left-0 w-1 rounded-r-full", u.bar)} />
                       <div className="flex min-w-0 flex-1 items-center gap-3">
                         <span className={cn("hidden h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-xs font-semibold text-white sm:flex", u.avatar)}>
                           {initials(p.policyholder_name)}
@@ -277,6 +279,7 @@ export default async function DuesPage({
               })}
             </ul>
             <Pagination page={page} pageSize={PAGE_SIZE} total={total} makeHref={(p) => buildHref("/dues", { ...sp, page: p })} />
+            <DuesSelectionBar />
           </>
         ) : (
           <EmptyState

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronDown, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
@@ -30,10 +30,13 @@ export function FilterBar({
   placeholder,
   filters = [],
   dateRange,
+  actions,
 }: {
   placeholder: string;
   filters?: FilterOption[];
   dateRange?: DateRangeOption;
+  /** Buttons at the end of the search row (e.g. a bulk action for ticked rows). */
+  actions?: ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -114,6 +117,7 @@ export function FilterBar({
             )}
           </button>
         )}
+        {actions}
       </div>
 
       {hasPanel && (

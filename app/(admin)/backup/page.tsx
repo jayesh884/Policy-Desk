@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { BACKUP_TABLES } from "@/lib/services/backup";
 import { formatNumber } from "@/lib/utils/format";
+import { ZipBackupButton } from "@/components/backup/zip-backup-button";
 
 export const metadata = { title: "Backup" };
 
@@ -58,12 +59,16 @@ export default async function BackupPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4">
                 <p className="font-semibold text-slate-900">Full backup (recommended)</p>
-                <p className="mt-1 text-sm text-slate-600">Schema + data. Run it on a brand-new, empty Supabase project to get an exact copy.</p>
-                <Button className="mt-3 w-full" asChild>
-                  <a href="/backup/download?type=full" download>
-                    <Download /> Download full backup
-                  </a>
-                </Button>
+                <p className="mt-1 text-sm text-slate-600">
+                  One ZIP: schema + data (SQL), an Excel copy of every table, and every uploaded file (lead documents and photos, WhatsApp images, import files).
+                </p>
+                <ZipBackupButton />
+                <a href="/backup/download?type=full" download className="mt-2 block text-center text-xs font-medium text-indigo-700 underline-offset-2 hover:underline">
+                  Database only (.sql, no files)
+                </a>
+                <a href="/backup/excel" download className="mt-1 block text-center text-xs font-medium text-indigo-700 underline-offset-2 hover:underline">
+                  All data in Excel (one sheet per table)
+                </a>
               </div>
               <div className="rounded-2xl border p-4">
                 <p className="font-semibold text-slate-900">Data only</p>
@@ -115,12 +120,20 @@ export default async function BackupPage() {
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">2</span>
               <span>
                 Run the <strong>full backup</strong> file: Supabase Dashboard → SQL Editor → paste → Run. For a large file use psql:{" "}
-                <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">psql &quot;&lt;connection string&gt;&quot; -f policy-desk-backup-full.sql</code>. It runs as one
+                <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">psql &quot;&lt;connection string&gt;&quot; -f policy-desk-backup-full-&lt;date&gt;.sql</code>. It runs as one
                 transaction — if anything fails, nothing is changed.
               </span>
             </li>
             <li className="flex gap-3">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">3</span>
+              <span>
+                Uploaded files: in Supabase Dashboard → Storage open each bucket (<strong>imports</strong>, <strong>lead-files</strong>,{" "}
+                <strong>message-images</strong>) and upload the contents of the matching <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">storage/&lt;bucket&gt;/</code>{" "}
+                folder from the ZIP, keeping the same folder names.
+              </span>
+            </li>
+            <li className="flex gap-3">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">4</span>
               <span>
                 In <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">.env.local</code> (and on your hosting) replace{" "}
                 <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">NEXT_PUBLIC_SUPABASE_URL</code>,{" "}
