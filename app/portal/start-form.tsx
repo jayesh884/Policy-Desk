@@ -16,11 +16,11 @@ export function StartForm({ lang }: { lang: Lang }) {
   return (
     <form action={action} className="space-y-4" autoComplete="off">
       <div className="space-y-1.5">
-        <Label htmlFor="policy_number" className="text-slate-700">
+        <Label htmlFor="policy_number" className="text-stone-700">
           {t.policyNumber}
         </Label>
         <div className="relative">
-          <Hash className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Hash className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
           <Input
             id="policy_number"
             name="policy_number"
@@ -29,12 +29,12 @@ export function StartForm({ lang }: { lang: Lang }) {
             maxLength={14}
             required
             placeholder="e.g. 875457478"
-            className="h-11 pl-9 md:h-10"
+            className="h-12 rounded-xl pl-9 text-base md:h-12"
           />
         </div>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="date_of_birth" className="text-slate-700">
+        <Label htmlFor="date_of_birth" className="text-stone-700">
           {t.dob}
         </Label>
         <DatePicker
@@ -56,7 +56,7 @@ export function StartForm({ lang }: { lang: Lang }) {
           {t[state.error]}
         </p>
       )}
-      <Button type="submit" className="w-full" size="lg" disabled={pending}>
+      <Button type="submit" className="h-12 w-full rounded-full text-base" size="lg" disabled={pending}>
         {pending && <Loader2 className="animate-spin" />} {pending ? t.checking : t.viewMyPolicies}
       </Button>
     </form>

@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils/cn";
 import { AGENT } from "@/lib/agent-profile";
 
 /** Shield monogram — the brand mark used on the site, admin panel and favicon. */
-export function LogoMark({ className }: { className?: string }) {
+export function LogoMark({ className, color = "#0a0a0a" }: { className?: string; color?: string }) {
   const id = useId().replace(/:/g, "");
   return (
     <svg viewBox="0 0 40 40" className={cn("h-9 w-9 shrink-0", className)} role="img" aria-label={`${AGENT.name} logo`}>
@@ -13,7 +13,7 @@ export function LogoMark({ className }: { className?: string }) {
           <stop offset="1" stopColor="#fff" stopOpacity="0" />
         </linearGradient>
       </defs>
-      <path d="M20 2.5 34.5 7.6v11.1c0 9.3-6.2 16.4-14.5 18.9C11.7 35.1 5.5 28 5.5 18.7V7.6Z" fill="#0a0a0a" />
+      <path d="M20 2.5 34.5 7.6v11.1c0 9.3-6.2 16.4-14.5 18.9C11.7 35.1 5.5 28 5.5 18.7V7.6Z" fill={color} />
       <path d="M20 2.5 34.5 7.6v8.9C27 13 13 13 5.5 16.5V7.6Z" fill={`url(#hl-${id})`} />
       <text
         x="20"
@@ -32,15 +32,25 @@ export function LogoMark({ className }: { className?: string }) {
 }
 
 /** Mark + wordmark. `tone="dark"` for dark backgrounds. */
-export function Logo({ tone = "light", subtitle = AGENT.designation, className }: { tone?: "light" | "dark"; subtitle?: string; className?: string }) {
+export function Logo({
+  tone = "light",
+  subtitle = AGENT.designation,
+  className,
+  markColor,
+}: {
+  tone?: "light" | "dark";
+  subtitle?: string;
+  className?: string;
+  markColor?: string;
+}) {
   return (
     <span className={cn("flex min-w-0 items-center gap-2.5", className)}>
-      <LogoMark />
+      <LogoMark color={markColor} />
       <span className="min-w-0 leading-tight">
-        <span className={cn("block truncate text-[15px] font-semibold tracking-[-0.01em]", tone === "dark" ? "text-white" : "text-neutral-950")}>
+        <span className={cn("block truncate text-[15px] font-semibold tracking-[-0.01em]", tone === "dark" ? "text-white" : "text-stone-900")}>
           {AGENT.name}
         </span>
-        <span className={cn("block truncate text-[11px] font-medium", tone === "dark" ? "text-neutral-400" : "text-neutral-500")}>{subtitle}</span>
+        <span className={cn("block truncate text-[11px] font-medium", tone === "dark" ? "text-brand-200/70" : "text-stone-500")}>{subtitle}</span>
       </span>
     </span>
   );

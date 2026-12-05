@@ -28,16 +28,16 @@ export function CallbackForm({ phone }: { phone: string }) {
   };
 
   const field =
-    "h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-[15px] text-slate-900 shadow-[0_1px_2px_rgb(0_0_0/0.04)] outline-none transition-[border-color,box-shadow] placeholder:text-slate-400 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100";
+    "h-12 w-full rounded-xl border border-stone-300 bg-white px-4 text-[15px] text-stone-900 outline-none transition-[border-color,box-shadow] placeholder:text-stone-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-100";
 
   return (
     <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
       <label className="sm:col-span-1">
-        <span className="mb-1.5 block text-sm font-medium text-slate-700">Your name</span>
+        <span className="mb-1.5 block text-sm font-medium text-stone-700">Your name</span>
         <input required value={name} onChange={(e) => setName(e.target.value)} className={field} placeholder="Full name" autoComplete="name" />
       </label>
       <label className="sm:col-span-1">
-        <span className="mb-1.5 block text-sm font-medium text-slate-700">Mobile number</span>
+        <span className="mb-1.5 block text-sm font-medium text-stone-700">Mobile number</span>
         <input
           value={mobile}
           onChange={(e) => setMobile(e.target.value)}
@@ -49,7 +49,7 @@ export function CallbackForm({ phone }: { phone: string }) {
         />
       </label>
       <div className="sm:col-span-2">
-        <span id="need-label" className="mb-1.5 block text-sm font-medium text-slate-700">
+        <span id="need-label" className="mb-1.5 block text-sm font-medium text-stone-700">
           I&apos;m interested in
         </span>
         <Select
@@ -57,11 +57,11 @@ export function CallbackForm({ phone }: { phone: string }) {
           onValueChange={setNeed}
           options={NEEDS.map((n) => ({ value: n, label: n }))}
           ariaLabel="I am interested in"
-          className="h-12 rounded-lg px-4 text-[15px] font-normal text-slate-900 md:h-12"
+          className="h-12 rounded-xl border-stone-300 px-4 text-[15px] font-normal text-stone-900 md:h-12"
         />
       </div>
       <label className="sm:col-span-2">
-        <span className="mb-1.5 block text-sm font-medium text-slate-700">Message (optional)</span>
+        <span className="mb-1.5 block text-sm font-medium text-stone-700">Message (optional)</span>
         <textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
@@ -72,11 +72,11 @@ export function CallbackForm({ phone }: { phone: string }) {
       </label>
       <button
         type="submit"
-        className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-neutral-950 px-6 font-medium text-white transition-[background-color,transform] hover:bg-neutral-800 active:scale-[0.98] sm:col-span-2"
+        className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-brand-800 px-6 font-medium text-white transition-[background-color,transform] hover:bg-brand-700 active:scale-[0.98] sm:col-span-2"
       >
         <Send className="h-4 w-4" /> Send on WhatsApp
       </button>
-      <p className="text-xs text-slate-500 sm:col-span-2">Opens WhatsApp with your message ready to send. Your details are not stored on this website.</p>
+      <p className="text-xs text-stone-500 sm:col-span-2">Opens WhatsApp with your message ready to send. Your details are not stored on this website.</p>
     </form>
   );
 }

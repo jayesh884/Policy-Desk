@@ -285,3 +285,58 @@
     transform: translateY(-10px);
   }
 }
+
+/* ───────── Public site motion (home, agent login, customer portal) ───────── */
+@media (prefers-reduced-motion: no-preference) {
+  /* Anchor links (#services, #contact…) glide instead of jumping. Next.js turns this off
+     during route changes because <html> carries data-scroll-behavior="smooth". */
+  html {
+    scroll-behavior: smooth;
+  }
+
+  /* A page fades and lifts in when it opens (also after clicking a navbar link). */
+  .page-enter {
+    animation: page-enter 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  /* Children of .stagger rise in one after another. */
+  .stagger > * {
+    animation: page-enter 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .stagger > *:nth-child(2) { animation-delay: 70ms; }
+  .stagger > *:nth-child(3) { animation-delay: 140ms; }
+  .stagger > *:nth-child(4) { animation-delay: 210ms; }
+  .stagger > *:nth-child(5) { animation-delay: 280ms; }
+  .stagger > *:nth-child(6) { animation-delay: 350ms; }
+  .stagger > *:nth-child(n + 7) { animation-delay: 400ms; }
+}
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Public-site theme (home, agent login, customer portal): shared components such as
+   <Button> and <Input> pick up the teal + warm-paper palette inside this scope. */
+.theme-site {
+  --background: 40 47% 96%;
+  --foreground: 24 10% 10%;
+  --primary: 168 55% 15%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 60 5% 96%;
+  --secondary-foreground: 24 10% 10%;
+  --muted: 40 30% 94%;
+  --muted-foreground: 25 5% 45%;
+  --accent: 166 30% 94%;
+  --accent-foreground: 168 55% 15%;
+  --border: 20 6% 90%;
+  --input: 24 6% 83%;
+  --ring: 167 42% 32%;
+}
+.theme-site .bg-primary:hover {
+  background-color: #174a40;
+}

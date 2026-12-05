@@ -13,7 +13,7 @@ export function LanguageSwitcher({ lang, label }: { lang: Lang; label: string })
   return (
     <div className="relative">
       <Languages
-        className={`pointer-events-none absolute left-2.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 ${pending ? "animate-pulse text-indigo-500" : "text-slate-500"}`}
+        className={`pointer-events-none absolute left-2.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 ${pending ? "animate-pulse text-brand-600" : "text-stone-500"}`}
         aria-hidden
       />
       <Select
@@ -24,7 +24,7 @@ export function LanguageSwitcher({ lang, label }: { lang: Lang; label: string })
         }}
         options={LANGS.map((l) => ({ value: l.code, label: l.label }))}
         ariaLabel={label}
-        className="h-9 w-auto gap-1.5 pl-8 pr-2 font-semibold text-slate-700 shadow-sm md:h-9"
+        className="h-9 w-auto gap-1.5 pl-8 pr-2 font-semibold text-stone-700 shadow-sm md:h-9"
         contentClassName="min-w-[150px]"
       />
     </div>

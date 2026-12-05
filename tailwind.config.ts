@@ -33,8 +33,35 @@ const config: Config = {
       fontFamily: {
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
         mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
+        // Public site only (home + login): warm serif for headings.
+        display: ["var(--font-display)", "ui-serif", "Georgia", "serif"],
       },
       colors: {
+        // Public site palette: deep teal (trust) + marigold (warmth) on warm paper.
+        brand: {
+          50: "#eef5f3",
+          100: "#d6e7e2",
+          200: "#adcfc6",
+          300: "#7db1a4",
+          400: "#4e8f80",
+          500: "#2f7263",
+          600: "#1f5a4e",
+          700: "#174a40",
+          800: "#113b33",
+          900: "#0c2e28",
+          950: "#071d19",
+        },
+        marigold: {
+          50: "#fdf6e9",
+          100: "#fae8c4",
+          200: "#f5d08a",
+          300: "#efb654",
+          400: "#e9a23b",
+          500: "#d4861f",
+          600: "#b06a16",
+          700: "#8a5114",
+        },
+        paper: "#faf7f1",
         indigo: ink,
         slate: neutral,
         gray: neutral,

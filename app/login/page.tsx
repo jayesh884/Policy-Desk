@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, BellRing, FileSpreadsheet, ShieldCheck, Users } from "lucide-react";
 import { LogoMark } from "@/components/site/logo";
+import { AGENT } from "@/lib/agent-profile";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Agent sign in" };
@@ -17,80 +17,65 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
 
   return (
-    <div className="bg-soft-mesh relative min-h-dvh lg:grid lg:grid-cols-[1.1fr_1fr]">
-      <Link
-        href="/"
-        className="absolute left-4 top-4 z-20 inline-flex h-9 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 text-sm font-medium text-white backdrop-blur transition-colors hover:bg-white/20 sm:left-6 sm:top-6 lg:border-neutral-200 lg:bg-white lg:text-neutral-700 lg:hover:border-neutral-300 lg:hover:text-neutral-950"
-      >
-        <ArrowLeft className="h-4 w-4" /> Back to home
-      </Link>
+    <div className="theme-site page-enter min-h-dvh bg-paper text-stone-800 lg:grid lg:grid-cols-[1fr_1.05fr]">
+      {/* Brand panel: full height on laptops, a header band on phones */}
+      <aside className="relative overflow-hidden bg-brand-900 px-5 pb-24 pt-6 text-white sm:px-8 lg:flex lg:flex-col lg:px-14 lg:pb-12 lg:pt-10 xl:px-20">
+        <div aria-hidden className="absolute -right-28 -top-28 h-80 w-80 rounded-full border-[32px] border-white/[0.05]" />
+        <div aria-hidden className="absolute -bottom-40 -left-24 hidden h-96 w-96 rounded-full border-[26px] border-marigold-300/10 lg:block" />
 
-      {/* Showcase panel (laptops and up) */}
-      <aside className="relative hidden overflow-hidden border-r border-neutral-200 bg-white lg:flex lg:flex-col lg:justify-center lg:px-12 xl:px-20">
-        <div aria-hidden className="bg-grid-fade pointer-events-none absolute inset-0" />
-        <div className="relative mx-auto w-full max-w-xl">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-medium text-neutral-700 ring-1 ring-neutral-200">
-            <ShieldCheck className="h-3.5 w-3.5" /> Secure agent workspace
-          </span>
-          <h2 className="mt-5 text-[40px] font-semibold leading-[1.05] tracking-[-0.04em] text-neutral-950">
-            Your LIC practice,
-            <span className="block text-neutral-400">organised in one place.</span>
-          </h2>
-          <Image
-            src="/illustrations/secure-login.webp"
-            alt=""
-            width={891}
-            height={700}
-            priority
-            sizes="560px"
-            className="mt-8 h-auto w-full max-w-[480px] rounded-2xl border border-neutral-200 bg-white p-3 grayscale"
-          />
-          <ul className="mt-4 space-y-3">
+        <div className="relative flex items-center justify-between gap-3">
+          <Link href="/" className="flex min-w-0 items-center gap-2.5" aria-label="Back to home page">
+            <LogoMark color="#1f5a4e" />
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate text-[15px] font-semibold">{AGENT.name}</span>
+              <span className="block truncate text-[11px] text-brand-200/70">Policy Desk</span>
+            </span>
+          </Link>
+          <Link
+            href="/"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-white/15 px-3.5 text-sm font-medium text-white/90 transition-colors hover:bg-white/10"
+          >
+            <ArrowLeft className="h-4 w-4" /> Home
+          </Link>
+        </div>
+
+        <div className="stagger relative mt-10 lg:my-auto lg:max-w-lg">
+          <p className="flex w-fit items-center gap-2 text-sm font-medium text-marigold-300">
+            <ShieldCheck className="h-4 w-4" /> Secure agent workspace
+          </p>
+          <h1 className="mt-3 font-display text-[2.1rem] font-medium leading-[1.1] tracking-[-0.02em] sm:text-4xl lg:text-[3.1rem]">
+            Your LIC practice, <span className="italic text-marigold-300">organised</span> in one place.
+          </h1>
+          <ul className="stagger mt-10 hidden space-y-5 lg:block">
             {POINTS.map((p) => (
-              <li key={p.text} className="flex items-center gap-3 text-[15px] text-neutral-600">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-900">
-                  <p.icon className="h-[18px] w-[18px]" />
+              <li key={p.text} className="flex items-center gap-4 text-[15px] text-brand-100/85">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-marigold-300 ring-1 ring-white/10">
+                  <p.icon className="h-5 w-5" />
                 </span>
                 {p.text}
               </li>
             ))}
           </ul>
         </div>
+
+        <p className="relative mt-10 hidden text-xs text-brand-100/45 lg:block">Only for {AGENT.name}&apos;s office. Customers use the policy portal.</p>
       </aside>
 
       {/* Sign-in */}
-      <main className="flex min-h-dvh flex-col lg:min-h-0 lg:items-center lg:justify-center lg:px-4 lg:py-16">
-        {/* Phone/tablet hero: gradient header; the form card overlaps its bottom edge */}
-        <section className="relative overflow-hidden rounded-b-2xl bg-neutral-950 px-5 pb-20 pt-20 text-white lg:hidden">
-          <div className="relative mx-auto flex max-w-sm items-center gap-4">
-            <div className="min-w-0 flex-1">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium ring-1 ring-white/15">
-                <ShieldCheck className="h-3.5 w-3.5" /> Agent workspace
-              </span>
-              <h1 className="mt-3 text-[28px] font-semibold leading-tight tracking-tight">Welcome back</h1>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-neutral-400">Sign in to manage customers, policies and reminders.</p>
-            </div>
-            <div className="w-[124px] shrink-0 -rotate-[3deg] rounded-2xl bg-white p-1.5 shadow-[0_18px_40px_-12px_rgb(0_0_0/0.45)]">
-              <Image src="/illustrations/secure-login.webp" alt="" width={891} height={700} priority sizes="130px" className="h-auto w-full rounded-xl" />
+      <main className="relative z-10 -mt-14 px-4 pb-12 lg:mt-0 lg:flex lg:items-center lg:justify-center lg:px-10 lg:py-16">
+        <div className="stagger mx-auto w-full max-w-[400px]">
+          <div className="rounded-3xl bg-white p-6 shadow-[0_30px_70px_-40px_rgb(17_59_51/0.55)] ring-1 ring-stone-200 sm:p-8 lg:shadow-[0_24px_60px_-44px_rgb(17_59_51/0.5)]">
+            <h2 className="font-display text-[1.75rem] font-medium leading-tight text-stone-900">Welcome back</h2>
+            <p className="mt-1 text-stone-600">Sign in to manage customers, policies and reminders.</p>
+            <div className="mt-7">
+              <LoginForm next={sp.next} initialError={sp.error === "not_admin" ? "This account does not have agent access." : undefined} />
             </div>
           </div>
-        </section>
 
-        <div className="relative z-10 mx-auto -mt-12 w-full max-w-sm flex-1 animate-slide-up px-4 pb-10 lg:mt-0 lg:flex-none lg:px-0 lg:pb-0">
-          <div className="mb-6 hidden flex-col items-center text-center lg:flex">
-            <LogoMark className="mb-5 h-11 w-11" />
-            <h1 className="text-2xl font-semibold tracking-[-0.03em] text-neutral-950">Welcome back</h1>
-            <p className="mt-1 text-sm text-slate-500">Sign in to Policy Desk to manage customers and policies</p>
-          </div>
-
-          <div className="rounded-xl border border-neutral-200 bg-white p-6 shadow-[0_24px_60px_-28px_rgb(0_0_0/0.3)] lg:shadow-[0_1px_2px_rgb(0_0_0/0.04)]">
-            <LoginForm next={sp.next} initialError={sp.error === "not_admin" ? "This account does not have agent access." : undefined} />
-          </div>
-
-          <ul className="mt-5 grid gap-2 lg:hidden">
+          <ul className="mt-6 grid gap-3 lg:hidden">
             {POINTS.map((p) => (
-              <li key={p.text} className="flex items-center gap-3 rounded-lg bg-white px-3 py-2.5 text-[13px] text-neutral-600 ring-1 ring-neutral-200">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-neutral-50 text-neutral-900 ring-1 ring-neutral-200">
+              <li key={p.text} className="flex items-center gap-3 text-sm text-stone-600">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700">
                   <p.icon className="h-4 w-4" />
                 </span>
                 {p.text}
@@ -98,12 +83,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             ))}
           </ul>
 
-          <p className="mt-6 text-center text-sm text-slate-500">
-            Policyholder?{" "}
-            <Link href="/portal" className="font-medium text-neutral-950 underline decoration-neutral-300 underline-offset-4 hover:decoration-neutral-950">
-              Open the policy portal
+          <div className="mt-8 rounded-2xl bg-marigold-50 px-5 py-4 text-center ring-1 ring-marigold-200">
+            <p className="text-sm text-stone-700">Are you a policyholder?</p>
+            <Link href="/portal" className="mt-1 inline-flex items-center gap-1 font-semibold text-brand-800 underline-offset-4 hover:underline">
+              Open the policy portal →
             </Link>
-          </p>
+          </div>
         </div>
       </main>
     </div>

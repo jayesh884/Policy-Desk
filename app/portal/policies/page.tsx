@@ -121,22 +121,22 @@ export default async function PortalPoliciesPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <section className="relative mb-5 overflow-hidden rounded-2xl border border-neutral-200 bg-white p-5 shadow-[0_1px_2px_rgb(0_0_0/0.03)] sm:p-6">
+      <section className="relative mb-5 overflow-hidden rounded-2xl border border-stone-200 bg-white p-5 shadow-[0_1px_2px_rgb(0_0_0/0.03)] sm:p-6">
         <div className="relative flex items-center gap-4">
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium text-indigo-600">{t.welcome} 👋</p>
-            <h1 className="mt-0.5 break-words text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">{customer?.full_name}</h1>
-            <p className="mt-1 text-sm text-slate-500">{t.welcomeNote}</p>
+            <p className="text-sm font-medium text-brand-700">{t.welcome} 👋</p>
+            <h1 className="mt-0.5 break-words text-xl font-semibold tracking-tight text-stone-900 md:text-2xl">{customer?.full_name}</h1>
+            <p className="mt-1 text-sm text-stone-500">{t.welcomeNote}</p>
             <p className="mt-3 flex flex-wrap gap-1.5 text-xs">
-              <span className="rounded-full bg-white/90 px-2.5 py-1 font-medium text-slate-600 ring-1 ring-slate-200/80">
-                {t.dob}: <span className="tabular text-slate-900">{formatDate(customer?.date_of_birth)}</span>
+              <span className="rounded-full bg-white/90 px-2.5 py-1 font-medium text-stone-600 ring-1 ring-stone-200/80">
+                {t.dob}: <span className="tabular text-stone-900">{formatDate(customer?.date_of_birth)}</span>
               </span>
             </p>
             {data.length > 0 && (
               <a
                 href="/portal/statement"
                 download
-                className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-600"
+                className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-brand-800 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-700"
               >
                 <FileDown className="h-4 w-4" /> {t.downloadPdf}
               </a>
@@ -149,7 +149,7 @@ export default async function PortalPoliciesPage() {
             height={933}
             priority
             sizes="(min-width: 640px) 240px, 128px"
-            className="h-auto w-28 shrink-0 rounded-2xl bg-white p-1.5 shadow-sm ring-1 ring-slate-100 min-[400px]:w-32 sm:w-56"
+            className="h-auto w-28 shrink-0 rounded-2xl bg-white p-1.5 shadow-sm ring-1 ring-stone-100 min-[400px]:w-32 sm:w-56"
           />
         </div>
       </section>

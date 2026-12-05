@@ -68,28 +68,28 @@ function PolicyValuesSection({ values, t }: { values: PolicyValues; t: PortalDic
   if (values.LOAN) items.push({ label: t.loan, amount: values.LOAN.amount, sub: null, loan: values.LOAN });
   if (!items.length) return null;
   return (
-    <section className="mt-5 border-t border-slate-100 pt-4">
-      <h3 className="text-sm font-semibold text-slate-900">{t.valuesTitle}</h3>
+    <section className="mt-5 border-t border-stone-100 pt-4">
+      <h3 className="text-sm font-semibold text-stone-900">{t.valuesTitle}</h3>
       <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
         {items.map((i) => (
-          <div key={i.label} className="rounded-lg border border-slate-200 bg-white p-3.5">
-            <p className="text-xs font-medium text-slate-500">{i.loan ? t.loanAmount : i.label}</p>
-            <p className="tabular mt-1 text-lg font-semibold tracking-tight text-slate-900">{formatINR(i.amount)}</p>
-            {i.sub && <p className="mt-0.5 text-xs text-slate-500">{i.sub}</p>}
+          <div key={i.label} className="rounded-lg border border-stone-200 bg-white p-3.5">
+            <p className="text-xs font-medium text-stone-500">{i.loan ? t.loanAmount : i.label}</p>
+            <p className="tabular mt-1 text-lg font-semibold tracking-tight text-stone-900">{formatINR(i.amount)}</p>
+            {i.sub && <p className="mt-0.5 text-xs text-stone-500">{i.sub}</p>}
             {i.loan && (
-              <dl className="mt-1.5 space-y-0.5 text-xs text-slate-500">
+              <dl className="mt-1.5 space-y-0.5 text-xs text-stone-500">
                 <div>
-                  {t.loanDate}: <span className="font-medium text-slate-800">{formatDate(i.loan.loan_date)}</span>
+                  {t.loanDate}: <span className="font-medium text-stone-800">{formatDate(i.loan.loan_date)}</span>
                 </div>
                 <div>
-                  {t.interestTill(formatDate(i.loan.as_on))}: <span className="font-medium text-slate-800">{formatINR(i.loan.interest_amount ?? 0)}</span>
+                  {t.interestTill(formatDate(i.loan.as_on))}: <span className="font-medium text-stone-800">{formatINR(i.loan.interest_amount ?? 0)}</span>
                 </div>
               </dl>
             )}
           </div>
         ))}
       </div>
-      <p className="mt-2 text-[11px] leading-relaxed text-slate-400">{t.valuesNote}</p>
+      <p className="mt-2 text-[11px] leading-relaxed text-stone-400">{t.valuesNote}</p>
     </section>
   );
 }
@@ -187,7 +187,7 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
       ? { label: t.statusOverdue, cls: "bg-rose-50 text-rose-700 ring-rose-100", icon: AlertTriangle }
       : thisMonth
         ? { label: t.statusThisMonth, cls: "bg-amber-50 text-amber-700 ring-amber-100", icon: CalendarClock }
-        : { label: t.statusUpToDate, cls: "bg-indigo-50 text-indigo-700 ring-indigo-100", icon: CheckCircle2 };
+        : { label: t.statusUpToDate, cls: "bg-brand-50 text-brand-800 ring-brand-100", icon: CheckCircle2 };
 
   // Preview only: what the next due would be once this installment is paid.
   const nextMonth = nextFupMonth(p.first_unpaid_premium, p.payment_mode);
@@ -207,11 +207,11 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
                 onClick={() => setActive(i)}
                 className={cn(
                   "shrink-0 rounded-xl border px-3.5 py-2 text-left text-sm transition-colors",
-                  i === active ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white hover:border-indigo-200",
+                  i === active ? "border-brand-800 bg-brand-800 text-white" : "border-stone-200 bg-white hover:border-brand-200",
                 )}
               >
                 <span className="tabular block font-semibold">{x.policy_number}</span>
-                <span className={cn("block text-xs", i === active ? "text-slate-300" : "text-slate-500")}>{x.policyholder_name}</span>
+                <span className={cn("block text-xs", i === active ? "text-stone-300" : "text-stone-500")}>{x.policyholder_name}</span>
               </button>
             ))}
           </div>
@@ -220,12 +220,12 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
 
       {/* Status / F.U.P. card */}
       <Card className={cn("overflow-hidden", overdue ? "border-rose-200" : thisMonth ? "border-amber-200" : "")}>
-        <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-4 py-3 md:px-5">
+        <div className="flex items-center justify-between gap-3 border-b border-stone-100 bg-stone-50/60 px-4 py-3 md:px-5">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 items-center rounded-lg bg-white px-2 ring-1 ring-slate-200">
+            <span className="flex h-10 items-center rounded-lg bg-white px-2 ring-1 ring-stone-200">
               <LicLogo className="max-h-7" />
             </span>
-            <span className="hidden min-w-0 truncate text-xs font-medium text-slate-500 sm:block">{t.insurer}</span>
+            <span className="hidden min-w-0 truncate text-xs font-medium text-stone-500 sm:block">{t.insurer}</span>
           </div>
           <span className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1", status.cls)}>
             <status.icon className="h-3.5 w-3.5" /> {status.label}
@@ -257,24 +257,24 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
           <div
             className={cn(
               "flex h-12 w-12 shrink-0 items-center justify-center rounded-full",
-              marked ? "bg-red-50 text-red-600" : overdue ? "bg-rose-50 text-rose-700" : thisMonth ? "bg-amber-50 text-amber-700" : noPremium ? "bg-emerald-50 text-emerald-700" : "bg-indigo-50 text-indigo-600",
+              marked ? "bg-red-50 text-red-600" : overdue ? "bg-rose-50 text-rose-700" : thisMonth ? "bg-amber-50 text-amber-700" : noPremium ? "bg-emerald-50 text-emerald-700" : "bg-brand-50 text-brand-700",
             )}
           >
             {overdue ? <AlertTriangle className="h-6 w-6" /> : <CalendarClock className="h-6 w-6" />}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-sm text-slate-500">{t.nextDue}</p>
+            <p className="text-sm text-stone-500">{t.nextDue}</p>
             {noPremium ? (
               <>
                 <p className={cn("text-2xl font-semibold", marked ? "text-red-700" : matured ? "text-violet-700" : "text-emerald-700")}>
                   {marked ? t.stLabel[p.lic_status.code] : matured ? `${t.stLabel.MATURED} · ${formatDate(p.maturity_date)}` : t.noPremiumDue}
                 </p>
-                <p className="text-sm text-slate-500">{t.noFurtherPremium}</p>
+                <p className="text-sm text-stone-500">{t.noFurtherPremium}</p>
               </>
             ) : (
               <>
-                <p className="tabular text-3xl font-semibold tracking-tight text-slate-900">{formatMonth(p.first_unpaid_premium)}</p>
-                <p className="text-sm text-slate-500">
+                <p className="tabular text-3xl font-semibold tracking-tight text-stone-900">{formatMonth(p.first_unpaid_premium)}</p>
+                <p className="text-sm text-stone-500">
                   {p.next_due_date ? `${t.dueDate} ${formatDate(p.next_due_date)}` : t.dueDateNA} · {formatINR(p.premium_amount)} ({mode})
                 </p>
               </>
@@ -283,14 +283,14 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
             {thisMonth && <p className="mt-1 text-sm font-medium text-amber-700">{t.dueThisMonth}</p>}
 
             {!noPremium && p.first_unpaid_premium && (
-              <div className="mt-4 rounded-xl border border-dashed border-indigo-200 bg-indigo-50/40 p-3.5">
+              <div className="mt-4 rounded-xl border border-dashed border-brand-200 bg-brand-50/40 p-3.5">
                 {p.pending ? (
-                  <p className="flex items-start gap-2 text-sm font-medium text-indigo-800">
+                  <p className="flex items-start gap-2 text-sm font-medium text-brand-900">
                     <Clock3 className="mt-0.5 h-4 w-4 shrink-0" />
                     {t.pendingBanner(formatDate(p.pending.created_at), formatMonth(p.pending.to_fup))}
                   </p>
                 ) : !nextMonth ? (
-                  <p className="text-sm text-slate-600">{t.singlePremium}</p>
+                  <p className="text-sm text-stone-600">{t.singlePremium}</p>
                 ) : !showNext ? (
                   <div className="space-y-2">
                     {p.lastRejected && (
@@ -299,7 +299,7 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
                         {p.lastRejected.kind === "reverted" ? t.revertedBanner(p.lastRejected.reason) : t.rejectedBanner(p.lastRejected.reason)}
                       </p>
                     )}
-                    <button type="button" onClick={() => setShowNext(true)} className="inline-flex items-center gap-2 text-sm font-semibold text-indigo-700">
+                    <button type="button" onClick={() => setShowNext(true)} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-800">
                       <CalendarCheck2 className="h-4 w-4" /> {t.reportPaid} →
                     </button>
                   </div>
@@ -320,12 +320,12 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
                     }}
                   >
                     <div>
-                      <p className="text-sm font-semibold text-slate-900">{t.reportTitle}</p>
-                      <p className="mt-0.5 text-xs text-slate-600">{t.reportHelp(formatMonth(p.first_unpaid_premium), formatMonth(nextMonth))}</p>
-                      {nextDate && <p className="mt-1 text-xs text-slate-500">{t.nextAfterPayment(formatDate(nextDate), formatMonth(nextMonth))}</p>}
+                      <p className="text-sm font-semibold text-stone-900">{t.reportTitle}</p>
+                      <p className="mt-0.5 text-xs text-stone-600">{t.reportHelp(formatMonth(p.first_unpaid_premium), formatMonth(nextMonth))}</p>
+                      {nextDate && <p className="mt-1 text-xs text-stone-500">{t.nextAfterPayment(formatDate(nextDate), formatMonth(nextMonth))}</p>}
                     </div>
                     <div className="grid gap-2 sm:grid-cols-2">
-                      <div className="text-xs font-medium text-slate-600">
+                      <div className="text-xs font-medium text-stone-600">
                         {t.paymentDate}
                         <DatePicker
                           value={paymentDate}
@@ -340,13 +340,13 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
                           inputClassName="h-10 md:h-10"
                         />
                       </div>
-                      <label className="text-xs font-medium text-slate-600">
+                      <label className="text-xs font-medium text-stone-600">
                         {t.noteLabel}
                         <input
                           value={note}
                           maxLength={300}
                           onChange={(e) => setNote(e.target.value)}
-                          className="mt-1 block h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900"
+                          className="mt-1 block h-10 w-full rounded-lg border border-stone-200 bg-white px-3 text-sm text-stone-900"
                         />
                       </label>
                     </div>
@@ -354,15 +354,15 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
                       <button
                         type="submit"
                         disabled={sending}
-                        className="inline-flex h-10 items-center gap-2 rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white disabled:opacity-60"
+                        className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white disabled:opacity-60"
                       >
                         {sending && <Loader2 className="h-4 w-4 animate-spin" />} {t.sendToAgent}
                       </button>
-                      <button type="button" onClick={() => setShowNext(false)} className="h-10 rounded-lg px-3 text-sm font-semibold text-slate-600">
+                      <button type="button" onClick={() => setShowNext(false)} className="h-10 rounded-lg px-3 text-sm font-semibold text-stone-600">
                         {t.cancel}
                       </button>
                     </div>
-                    <p className="text-[11px] text-slate-500">{t.agentUpdates}</p>
+                    <p className="text-[11px] text-stone-500">{t.agentUpdates}</p>
                   </form>
                 )}
               </div>
@@ -389,7 +389,7 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
 
       {recentDueList && p.due_list_installments ? (
         <Card>
-          <CardContent className="pt-4 text-sm text-slate-700 md:pt-5">
+          <CardContent className="pt-4 text-sm text-stone-700 md:pt-5">
             {t.dueListInfo(formatMonth(p.due_list_month), p.due_list_installments, formatINR(p.due_list_total_premium))}
             {p.due_list_flag && (
               <Badge variant="info" className="ml-2">
@@ -403,7 +403,7 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
       {/* Policy details */}
       <Card>
         <div className="flex items-center justify-between gap-3 px-4 pb-1 pt-4 md:px-5 md:pt-5">
-          <h2 className="text-base font-semibold text-slate-900">{t.policyDetails}</h2>
+          <h2 className="text-base font-semibold text-stone-900">{t.policyDetails}</h2>
           <LicLogo className="max-h-8" />
         </div>
         <CardContent className="pt-3">
@@ -420,12 +420,12 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
               <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1", STATUS_TONE[p.lic_status.code])}>
                 {t.stLabel[p.lic_status.code]}
               </span>
-              {statusDetail(p.lic_status, t) && <span className="mt-1 block text-xs font-normal text-slate-500">{statusDetail(p.lic_status, t)}</span>}
+              {statusDetail(p.lic_status, t) && <span className="mt-1 block text-xs font-normal text-stone-500">{statusDetail(p.lic_status, t)}</span>}
             </Field>
             <Field label={t.planTerm}>
               {p.plan_term_premium_term ?? "—"}
               {p.policy_term && p.plan_number ? (
-                <span className="block text-xs font-normal text-slate-500">{t.planYears(p.plan_number, p.policy_term)}</span>
+                <span className="block text-xs font-normal text-stone-500">{t.planYears(p.plan_number, p.policy_term)}</span>
               ) : null}
             </Field>
             <Field label={t.ppt}>{p.premium_paying_term ? `${p.premium_paying_term} ${t.years}` : "—"}</Field>
@@ -438,27 +438,27 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
             {p.sb && (
               <Field label={t.nextSb} className="col-span-2 sm:col-span-1">
                 {p.sb.next ? `${formatINR(p.sb.next.amount, true)} · ${formatDate(p.sb.next.date)}` : "—"}
-                <span className="block text-xs font-normal text-slate-500">{t.sbSummary(p.sb.count, formatINR(p.sb.total, true))}</span>
+                <span className="block text-xs font-normal text-stone-500">{t.sbSummary(p.sb.count, formatINR(p.sb.total, true))}</span>
               </Field>
             )}
             <Field label={t.fup}>{marked ? t.stLabel[p.lic_status.code] : matured ? t.stLabel.MATURED : noPremium ? t.noPremiumDue : formatMonth(p.first_unpaid_premium)}</Field>
           </dl>
           <PolicyValuesSection values={p.values} t={t} />
-          <p className="mt-5 text-xs leading-relaxed text-slate-500">{t.disclaimer}</p>
+          <p className="mt-5 text-xs leading-relaxed text-stone-500">{t.disclaimer}</p>
         </CardContent>
       </Card>
 
       {/* Recent F.U.P. updates — imports, agent updates and confirmed customer reports */}
       <Card>
         <div className="flex items-center gap-2 px-4 pb-1 pt-4 md:px-5 md:pt-5">
-          <History className="h-4 w-4 text-indigo-500" />
-          <h2 className="text-base font-semibold text-slate-900">{t.recentUpdates}</h2>
+          <History className="h-4 w-4 text-brand-600" />
+          <h2 className="text-base font-semibold text-stone-900">{t.recentUpdates}</h2>
         </div>
         <CardContent className="pt-3">
           {p.timeline.length === 0 ? (
-            <p className="text-sm text-slate-500">{t.noUpdates}</p>
+            <p className="text-sm text-stone-500">{t.noUpdates}</p>
           ) : (
-            <ol className="relative space-y-4 border-l border-slate-200 pl-5">
+            <ol className="relative space-y-4 border-l border-stone-200 pl-5">
               {p.timeline.map((e, i) => {
                 const label = {
                   dueList: t.srcDueList,
@@ -469,12 +469,12 @@ export function PolicyViewer({ policies, lang }: { policies: PortalPolicy[]; lan
                   correction: t.srcCorrection,
                   rejected: t.srcRejected,
                 }[e.kind];
-                const dot = e.kind === "rejected" ? "bg-rose-500" : e.kind === "dueList" ? "bg-sky-500" : e.kind === "customer" || e.kind === "commission" ? "bg-emerald-500" : "bg-indigo-500";
+                const dot = e.kind === "rejected" ? "bg-rose-500" : e.kind === "dueList" ? "bg-sky-500" : e.kind === "customer" || e.kind === "commission" ? "bg-emerald-500" : "bg-brand-600";
                 return (
                   <li key={i} className="relative">
                     <span className={cn("absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-white", dot)} />
-                    <p className="text-sm font-semibold text-slate-900">{label}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-sm font-semibold text-stone-900">{label}</p>
+                    <p className="text-xs text-stone-500">
                       {formatDate(e.at)} · F.U.P. {formatMonth(e.from)} → {formatMonth(e.to)}
                       {e.note ? ` · ${e.note}` : ""}
                     </p>

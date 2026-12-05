@@ -6,7 +6,7 @@ import {
   BadgeCheck,
   BellRing,
   Car,
-  CheckCircle2,
+  Check,
   Clock,
   FileSearch,
   HandHeart,
@@ -18,7 +18,6 @@ import {
   Phone,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Umbrella,
   UserRound,
   Users,
@@ -29,7 +28,7 @@ import { SiteNav } from "@/components/site/site-nav";
 import { CallbackForm } from "@/components/site/callback-form";
 import { Logo } from "@/components/site/logo";
 import { InsurerGrid, InsurerMarquee } from "@/components/site/insurer-logos";
-import { CountUp, HeroBackdrop, Parallax, Reveal } from "@/components/site/motion";
+import { CountUp, Reveal } from "@/components/site/motion";
 
 export const metadata: Metadata = {
   title: { absolute: `${AGENT.name} — ${AGENT.designation} | LIC, Health & Vehicle Insurance, ${AGENT.city}` },
@@ -39,36 +38,37 @@ export const metadata: Metadata = {
 
 const fmt = (n: number) => `${n.toLocaleString("en-IN")}+`;
 const WA = `https://wa.me/91${AGENT.phones[0]}?text=${encodeURIComponent("Hello Jayesh ji, I would like to know more about insurance plans.")}`;
+const CITY = AGENT.city.split(",")[0];
 
 const STATS = [
-  { value: AGENT.yearsExperience, label: "Years of experience", icon: Clock },
-  { value: AGENT.stats.lifeCustomers, label: "Life insurance customers", icon: Umbrella },
-  { value: AGENT.stats.mediclaimCustomers, label: "Mediclaim customers", icon: HeartPulse },
-  { value: AGENT.stats.generalCustomers, label: "General insurance customers", icon: Car },
+  { value: AGENT.yearsExperience, label: "Years of experience" },
+  { value: AGENT.stats.lifeCustomers, label: "Life insurance customers" },
+  { value: AGENT.stats.mediclaimCustomers, label: "Mediclaim customers" },
+  { value: AGENT.stats.generalCustomers, label: "General insurance customers" },
 ];
 
 const SERVICES = [
   {
     icon: Umbrella,
-    title: "Life Insurance — LIC",
+    title: "Life insurance — LIC",
     text: "LIC of India plans — term, endowment, money-back, child education and pension — plus Reliance Life, chosen around your family's goals.",
     points: ["Term & endowment plans", "Child & retirement planning", "Tax-saving guidance"],
   },
   {
     icon: HeartPulse,
-    title: "Health Insurance — Aditya Birla",
-    text: "Aditya Birla health insurance — individual, family floater and senior citizen cover so a medical emergency never becomes a financial one.",
+    title: "Health insurance — Aditya Birla",
+    text: "Individual, family floater and senior citizen cover, so a medical emergency never becomes a financial one.",
     points: ["Family floater plans", "Senior citizen cover", "Cashless claim assistance"],
   },
   {
     icon: Car,
-    title: "Vehicle & General Insurance",
-    text: "Car, two-wheeler and commercial vehicle cover from Digit, United India, Chola MS, Future Generali, National Insurance and more — with quick renewals and claim help.",
+    title: "Vehicle & general insurance",
+    text: "Car, two-wheeler and commercial vehicle cover from Digit, United India, Chola MS, Future Generali, National Insurance and more.",
     points: ["Car & two-wheeler", "Commercial vehicles", "Renewals & claims"],
   },
   {
     icon: Wrench,
-    title: "Policy Servicing",
+    title: "Policy servicing",
     text: "Everything after you buy: premium reminders, revival of lapsed policies, loans, nomination changes, maturity and claims.",
     points: ["Premium due reminders", "Revival & policy loans", "Maturity & claim support"],
   },
@@ -79,493 +79,448 @@ const WHY = [
   { icon: BellRing, title: "Never miss a premium", text: "Due dates are tracked for every policy, so you get a reminder before your policy can lapse." },
   { icon: FileSearch, title: "Claims, handled with you", text: "From documents to follow-ups, I stay with you through maturity and claim settlement." },
   { icon: Smartphone, title: "Your policy, online", text: "Check premium, F.U.P. and due dates any time on the customer portal with your policy number." },
-  { icon: HomeIcon, title: "Doorstep service", text: "Meetings at your home or office in Vadodara, and quick help on call or WhatsApp." },
+  { icon: HomeIcon, title: "Doorstep service", text: `Meetings at your home or office in ${CITY}, and quick help on call or WhatsApp.` },
   { icon: BadgeCheck, title: "Transparent & honest", text: "Clear explanation of benefits, exclusions and costs before you sign anything." },
 ];
 
 const STEPS = [
-  { n: "01", title: "Talk", text: "A short call or meeting to understand your needs, family and budget." },
-  { n: "02", title: "Plan", text: "A clear comparison of suitable plans with benefits and costs explained." },
-  { n: "03", title: "Protect & service", text: "Policy issued, then ongoing reminders, servicing and claim support." },
+  { n: "1", title: "Talk", text: "A short call or meeting to understand your needs, family and budget." },
+  { n: "2", title: "Plan", text: "A clear comparison of suitable plans, with benefits and costs explained." },
+  { n: "3", title: "Protect & service", text: "Policy issued, then ongoing reminders, servicing and claim support." },
 ];
 
-function SectionHeading({ eyebrow, title, text, center = true }: { eyebrow: string; title: string; text?: string; center?: boolean }) {
+/** Hand-drawn marigold stroke under a word in a heading. */
+function Underline() {
   return (
-    <div className={center ? "mx-auto max-w-2xl text-center" : "max-w-2xl"}>
-      <p className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.12em] text-neutral-500">
-        <span className="h-px w-6 bg-neutral-300" />
-        {eyebrow}
-      </p>
-      <h2 className="mt-3 text-3xl font-semibold tracking-[-0.035em] text-neutral-950 sm:text-[2.6rem] sm:leading-[1.1]">{title}</h2>
-      {text && <p className="mt-4 text-base leading-relaxed text-neutral-500 sm:text-lg">{text}</p>}
-    </div>
+    <svg aria-hidden viewBox="0 0 300 14" preserveAspectRatio="none" className="absolute -bottom-1.5 left-0 h-3 w-full text-marigold-400 sm:-bottom-2">
+      <path d="M3 9.5C60 4 160 2.5 297 7" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
+    </svg>
   );
 }
 
+function SectionHeading({ eyebrow, title, text, center = true, dark = false }: { eyebrow: string; title: string; text?: string; center?: boolean; dark?: boolean }) {
+  return (
+    <Reveal className={center ? "mx-auto max-w-2xl text-center" : "max-w-2xl"}>
+      <p className={`inline-flex items-center gap-2 text-sm font-medium ${dark ? "text-marigold-300" : "text-brand-700"}`}>
+        <span className="h-1.5 w-1.5 rounded-full bg-marigold-400" />
+        {eyebrow}
+      </p>
+      <h2 className={`mt-3 font-display text-[2rem] font-medium leading-[1.12] tracking-[-0.02em] sm:text-[2.6rem] ${dark ? "text-white" : "text-stone-900"}`}>{title}</h2>
+      {text && <p className={`mt-4 text-base leading-relaxed sm:text-lg ${dark ? "text-brand-100/80" : "text-stone-600"}`}>{text}</p>}
+    </Reveal>
+  );
+}
+
+const btnPrimary =
+  "inline-flex h-12 items-center justify-center gap-2 rounded-full bg-brand-800 px-6 font-medium text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-200";
+const btnSecondary =
+  "inline-flex h-12 items-center justify-center gap-2 rounded-full border border-stone-300 bg-white px-6 font-medium text-stone-900 transition-colors hover:border-brand-300 hover:text-brand-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100";
+
 export default function PortfolioPage() {
   return (
-    <div id="top" className="min-h-dvh overflow-x-clip bg-white text-neutral-900">
-      {/* Decorative backdrop */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-0 h-[880px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_70%,transparent)]">
-        <div className="bg-grid-fade absolute inset-0" />
-        <HeroBackdrop />
-      </div>
+    <div id="top" className="theme-site page-enter min-h-dvh overflow-x-clip bg-paper text-stone-800 selection:bg-marigold-200">
+      <SiteNav name={AGENT.name} designation={AGENT.designation} />
 
-      <div className="relative">
-        <SiteNav name={AGENT.name} designation={AGENT.designation} />
-
-        {/* ───────────── Hero ───────────── */}
-        <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-10 sm:px-6 md:pt-16 lg:grid-cols-[1.15fr_1fr] lg:pb-24">
-          <div className="animate-slide-up">
-            <span className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white/80 px-3 py-1 text-xs font-medium text-neutral-700 shadow-[0_1px_2px_rgb(0_0_0/0.04)] backdrop-blur">
-              <Sparkles className="h-3.5 w-3.5" /> {AGENT.designation} · {AGENT.city}
+      {/* ───────────── Hero ───────────── */}
+      <section className="mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-8 sm:px-6 md:pt-14 lg:grid-cols-[1.12fr_1fr] lg:gap-10 lg:pb-28">
+        <div className="stagger">
+          <p className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-sm font-medium text-stone-700 ring-1 ring-stone-200">
+            <MapPin className="h-4 w-4 text-brand-600" /> {AGENT.designation} in {CITY}
+          </p>
+          <h1 className="mt-6 font-display text-[2.7rem] font-medium leading-[1.05] tracking-[-0.025em] text-stone-900 sm:text-6xl lg:text-[4.2rem]">
+            Securing families&apos; futures with{" "}
+            <span className="relative inline-block italic text-brand-700">
+              the right insurance
+              <Underline />
             </span>
-            <h1 className="mt-6 text-[2.6rem] font-semibold leading-[1.02] tracking-[-0.045em] text-neutral-950 sm:text-6xl lg:text-[4.1rem]">
-              Securing families&apos; futures with{" "}
-              <span className="text-neutral-400">the right insurance.</span>
-            </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-neutral-500">
-              I&apos;m <strong className="font-semibold text-neutral-900">{AGENT.name}</strong>, helping families and businesses plan life,
-              health and vehicle insurance for {AGENT.yearsExperience}+ years — with honest advice and service that continues long after
-              the policy is issued.
-            </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <a
-                href={`tel:+91${AGENT.phones[0]}`}
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-neutral-950 px-6 font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.15)] transition-colors hover:bg-neutral-800"
+          </h1>
+          <p className="mt-7 max-w-xl text-lg leading-relaxed text-stone-600">
+            I&apos;m <strong className="font-semibold text-stone-900">{AGENT.name}</strong>. For {AGENT.yearsExperience}+ years I&apos;ve helped families
+            and businesses plan life, health and vehicle insurance — with honest advice and service that continues long after the policy is
+            issued.
+          </p>
+          <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <a href={`tel:+91${AGENT.phones[0]}`} className={btnPrimary}>
+              <Phone className="h-4 w-4" /> Call {formatPhone(AGENT.phones[0])}
+            </a>
+            <a href={WA} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
+              <MessageCircle className="h-4 w-4 text-emerald-600" /> WhatsApp
+            </a>
+            <Link href="/portal" className="group inline-flex h-12 items-center justify-center gap-1.5 px-3 font-medium text-brand-800 underline-offset-4 hover:underline">
+              View my policy <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+          </div>
+          <ul className="mt-10 grid gap-2.5 text-[15px] text-stone-600 sm:flex sm:flex-wrap sm:gap-x-6">
+            {["LIC life insurance", "Aditya Birla health insurance", `${INSURERS.length} insurance companies`].map((t) => (
+              <li key={t} className="flex items-center gap-2">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-100 text-brand-800">
+                  <Check className="h-3 w-3" strokeWidth={3} />
+                </span>
+                {t}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Portrait in an arch, like a jharokha window */}
+        <div className="relative mx-auto w-full max-w-[330px] animate-slide-up sm:max-w-[380px] lg:max-w-[420px]" style={{ animationDelay: "80ms" }}>
+          <div className="relative">
+          <div aria-hidden className="absolute inset-0 translate-x-4 translate-y-4 rounded-t-[999px] rounded-b-[28px] bg-marigold-200 sm:translate-x-5 sm:translate-y-5" />
+          <div className="relative overflow-hidden rounded-t-[999px] rounded-b-[28px] bg-brand-800 ring-1 ring-brand-900/10">
+            <Image
+              src="/jayesh-sharma.jpg"
+              alt={`${AGENT.name}, ${AGENT.designation}`}
+              width={880}
+              height={1100}
+              priority
+              sizes="(max-width: 640px) 330px, (max-width: 1024px) 380px, 420px"
+              className="h-auto w-full object-cover"
+            />
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-brand-950/90 via-brand-950/45 to-transparent px-6 pb-6 pt-24">
+              <p className="font-display text-2xl font-medium text-white">{AGENT.name}</p>
+              <p className="text-sm text-brand-100/85">
+                {AGENT.designation} · {CITY}
+              </p>
+            </div>
+          </div>
+
+          </div>
+
+          {/* Phones: a row under the photo. Larger screens: pinned to the photo's edges, clear of the face. */}
+          <div className="relative mt-9 grid grid-cols-2 gap-3 sm:contents">
+            <div className="flex items-center gap-3 rounded-2xl bg-white px-3 py-3 shadow-[0_18px_40px_-20px_rgb(17_59_51/0.5)] ring-1 ring-stone-200 sm:absolute sm:-left-10 sm:bottom-[30%] sm:px-3.5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-marigold-100 text-marigold-700">
+                <Clock className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 leading-tight">
+                <span className="block font-display text-xl font-medium text-stone-900">{AGENT.yearsExperience}+ years</span>
+                <span className="block text-xs text-stone-500">of experience</span>
+              </span>
+            </div>
+            <div className="flex items-center gap-3 rounded-2xl bg-white px-3 py-3 shadow-[0_18px_40px_-20px_rgb(17_59_51/0.5)] ring-1 ring-stone-200 sm:absolute sm:-right-10 sm:bottom-[12%] sm:px-3.5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-800">
+                <Users className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 leading-tight">
+                <span className="block font-display text-xl font-medium text-stone-900">{fmt(AGENT.stats.lifeCustomers)}</span>
+                <span className="block text-xs text-stone-500">life insurance families</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ───────────── Insurer logos ───────────── */}
+      <section aria-label="Insurance companies" className="border-y border-stone-200 bg-white py-8">
+        <p className="mb-5 text-center text-sm text-stone-500">Policies from India&apos;s trusted insurers</p>
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <InsurerMarquee />
+        </div>
+      </section>
+
+      {/* ───────────── Services ───────────── */}
+      <section id="services" className="scroll-mt-20 py-20 sm:py-28">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <SectionHeading
+            eyebrow="What I do"
+            title="Complete protection under one advisor"
+            text="From LIC life insurance to health and vehicle cover — planned, placed and serviced personally."
+          />
+          <div className="mt-14 grid gap-5 sm:grid-cols-2">
+            {SERVICES.map((s, i) => (
+              <Reveal key={s.title} delay={i * 80} className="h-full">
+                <article className="group h-full rounded-3xl border border-stone-200 bg-white p-7 transition-[border-color,box-shadow] duration-200 hover:border-brand-200 hover:shadow-[0_24px_50px_-34px_rgb(17_59_51/0.45)] sm:p-8">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 transition-colors group-hover:bg-brand-800 group-hover:text-white">
+                    <s.icon className="h-6 w-6" />
+                  </span>
+                  <h3 className="mt-6 font-display text-2xl font-medium text-stone-900">{s.title}</h3>
+                  <p className="mt-2 leading-relaxed text-stone-600">{s.text}</p>
+                  <ul className="mt-5 flex flex-wrap gap-2">
+                    {s.points.map((p) => (
+                      <li key={p} className="rounded-full bg-paper px-3 py-1 text-sm text-stone-700 ring-1 ring-stone-200">
+                        {p}
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ───────────── Stats ───────────── */}
+      <section className="bg-brand-900 text-white">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-y-10 px-4 py-14 sm:px-6 md:grid-cols-4 md:py-16">
+          {STATS.map((s, i) => (
+            <Reveal key={s.label} delay={i * 90} className="px-2 text-center md:border-l md:border-white/10 md:px-6 md:text-left md:first:border-l-0">
+              <p className="tabular font-display text-4xl font-medium text-marigold-300 sm:text-5xl">
+                <CountUp to={s.value} suffix="+" />
+              </p>
+              <p className="mt-2 text-sm text-brand-100/80">{s.label}</p>
+            </Reveal>
+          ))}
+        </div>
+      </section>
+
+      {/* ───────────── Companies ───────────── */}
+      <section id="insurers" className="scroll-mt-20 py-20 sm:py-28">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <SectionHeading
+            eyebrow="Companies I work with"
+            title="The right insurer for every need"
+            text="Life insurance with LIC of India, health insurance with Aditya Birla, and vehicle & general insurance from several leading companies — so you can compare and choose."
+          />
+          <Reveal className="mt-12">
+            <InsurerGrid />
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ───────────── About ───────────── */}
+      <section id="about" className="scroll-mt-20 bg-[#f2ece2] py-20 sm:py-28">
+        <div className="mx-auto grid max-w-6xl items-start gap-12 px-4 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
+          <div>
+            <SectionHeading center={false} eyebrow="About me" title={`${AGENT.yearsExperience}+ years of trusted advice in ${CITY}`} />
+            <Reveal className="mt-6 space-y-4 text-[17px] leading-relaxed text-stone-700">
+              <p>
+                I started as an insurance advisor with one belief: every family deserves protection they truly understand. Since then I&apos;ve
+                helped more than {fmt(AGENT.stats.lifeCustomers)} customers with LIC life insurance, {fmt(AGENT.stats.mediclaimCustomers)} with
+                mediclaim and {fmt(AGENT.stats.generalCustomers)} with general and vehicle insurance.
+              </p>
+              <p>
+                I work with LIC of India for life insurance, Aditya Birla for health insurance, and companies such as Digit, United India,
+                Chola MS, Future Generali, National Insurance and Reliance Life — so every customer gets a plan that truly fits.
+              </p>
+            </Reveal>
+            <Reveal delay={120}>
+            <blockquote className="mt-8 border-l-4 border-marigold-400 pl-5 font-display text-xl italic leading-snug text-brand-800 sm:text-2xl">
+              My work doesn&apos;t end at the sale. I track every premium date and stay with you through revivals, loans, maturity and claims.
+            </blockquote>
+            </Reveal>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {[
+              { icon: Users, title: "One advisor, every policy", text: "Life, health and vehicle insurance handled in one place." },
+              { icon: Clock, title: "Timely reminders", text: "Premium due tracking for every policyholder." },
+              { icon: ShieldCheck, title: "Claim support", text: "Guidance from documents to settlement." },
+              { icon: Smartphone, title: "Online access", text: "Customers can view their policy details any time." },
+            ].map((c, i) => (
+              <Reveal key={c.title} delay={i * 80} className="rounded-2xl bg-white p-6 ring-1 ring-stone-200">
+                <c.icon className="h-6 w-6 text-brand-700" />
+                <p className="mt-4 font-semibold text-stone-900">{c.title}</p>
+                <p className="mt-1 text-[15px] leading-relaxed text-stone-600">{c.text}</p>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ───────────── Why me ───────────── */}
+      <section id="why" className="scroll-mt-20 py-20 sm:py-28">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <SectionHeading eyebrow="Why families choose me" title="Service you can count on, year after year" />
+          <div className="mt-14 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            {WHY.map((w, i) => (
+              <Reveal key={w.title} delay={(i % 3) * 80}>
+                <div className="flex gap-4">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-marigold-100 text-marigold-700">
+                    <w.icon className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <h3 className="text-lg font-semibold text-stone-900">{w.title}</h3>
+                    <p className="mt-1 leading-relaxed text-stone-600">{w.text}</p>
+                  </div>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+
+          <Reveal className="mt-20 rounded-3xl border border-stone-200 bg-white p-6 sm:p-10">
+            <p className="text-center font-display text-2xl font-medium text-stone-900 sm:text-3xl">How we work together</p>
+            <ol className="mt-10 grid gap-8 md:grid-cols-3 md:gap-6">
+              {STEPS.map((s, i) => (
+                <Reveal key={s.n} delay={i * 100}>
+                  <li className="relative text-center md:px-4">
+                    <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-800 font-display text-2xl font-medium text-marigold-300">{s.n}</span>
+                    {i < STEPS.length - 1 && <span aria-hidden className="absolute left-[calc(50%+2.25rem)] right-[calc(-50%+2.25rem)] top-7 hidden border-t-2 border-dashed border-stone-300 md:block" />}
+                    <h3 className="mt-4 text-lg font-semibold text-stone-900">{s.title}</h3>
+                    <p className="mx-auto mt-1 max-w-xs leading-relaxed text-stone-600">{s.text}</p>
+                  </li>
+                </Reveal>
+              ))}
+            </ol>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ───────────── Portal promo ───────────── */}
+      <section className="px-4 sm:px-6">
+        <Reveal className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-brand-800 px-6 py-12 text-white sm:px-12 sm:py-14">
+          <div aria-hidden className="absolute -right-24 -top-24 h-72 w-72 rounded-full border-[28px] border-white/[0.06]" />
+          <div aria-hidden className="absolute -bottom-32 right-24 h-64 w-64 rounded-full border-[20px] border-marigold-300/10" />
+          <div className="relative grid items-center gap-8 md:grid-cols-[1.5fr_1fr]">
+            <div>
+              <h2 className="font-display text-3xl font-medium leading-tight sm:text-4xl">Already my customer? Check your policy online.</h2>
+              <p className="mt-3 max-w-xl text-brand-100/85">
+                See your premium, F.U.P., next due date and maturity — just enter your policy number and date of birth.
+              </p>
+            </div>
+            <div className="md:justify-self-end">
+              <Link
+                href="/portal"
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-marigold-300 px-7 font-semibold text-brand-950 transition-colors hover:bg-marigold-200 sm:w-auto"
               >
-                <Phone className="h-4 w-4" /> Call {formatPhone(AGENT.phones[0])}
+                <UserRound className="h-4 w-4" /> Customer login
+              </Link>
+            </div>
+          </div>
+        </Reveal>
+      </section>
+
+      {/* ───────────── Contact ───────────── */}
+      <section id="contact" className="scroll-mt-20 py-20 sm:py-28">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:gap-14">
+          <div>
+            <SectionHeading center={false} eyebrow="Contact" title="Let's plan your protection" text="Call, WhatsApp or email — I usually reply the same day." />
+            <div className="mt-8 flex items-center gap-4">
+              <Image
+                src="/jayesh-sharma-avatar.jpg"
+                alt={AGENT.name}
+                width={64}
+                height={64}
+                className="h-16 w-16 shrink-0 rounded-full object-cover ring-4 ring-white"
+              />
+              <div className="min-w-0">
+                <p className="font-display text-xl font-medium text-stone-900">{AGENT.name}</p>
+                <p className="text-stone-600">
+                  {AGENT.designation} · {AGENT.city}
+                </p>
+              </div>
+            </div>
+            <Reveal delay={80}>
+            <ul className="mt-6 divide-y divide-stone-200 overflow-hidden rounded-2xl bg-white ring-1 ring-stone-200">
+              {[
+                ...AGENT.phones.map((p) => ({ href: `tel:+91${p}`, icon: Phone, label: "Call", value: formatPhone(p), ext: false })),
+                { href: WA, icon: MessageCircle, label: "WhatsApp", value: formatPhone(AGENT.phones[0]), ext: true },
+                { href: `mailto:${AGENT.email}`, icon: Mail, label: "Email", value: AGENT.email, ext: false },
+              ].map((c) => (
+                <li key={`${c.label}-${c.value}`}>
+                  <a
+                    href={c.href}
+                    {...(c.ext ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                    className="flex items-center gap-4 px-5 py-4 transition-colors hover:bg-brand-50/60"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700">
+                      <c.icon className="h-5 w-5" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm text-stone-500">{c.label}</span>
+                      <span className="block break-all font-semibold text-stone-900">{c.value}</span>
+                    </span>
+                    <ArrowRight className="ml-auto h-4 w-4 shrink-0 text-stone-400" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+            </Reveal>
+          </div>
+          <Reveal delay={120} className="rounded-3xl bg-white p-6 ring-1 ring-stone-200 sm:p-9">
+            <h3 className="font-display text-2xl font-medium text-stone-900">Request a call back</h3>
+            <p className="mt-1 text-stone-600">Share a few details and I&apos;ll get in touch.</p>
+            <div className="mt-6">
+              <CallbackForm phone={AGENT.phones[0]} />
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ───────────── Footer ───────────── */}
+      <footer className="bg-brand-950 text-brand-100/70">
+        <div className="mx-auto max-w-6xl px-4 pt-14 sm:px-6">
+          <Reveal className="flex flex-col gap-6 border-b border-white/10 pb-12 lg:flex-row lg:items-center lg:justify-between">
+            <p className="max-w-xl font-display text-3xl font-medium leading-tight text-white sm:text-4xl">Ready to secure your family&apos;s future?</p>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <a href={`tel:+91${AGENT.phones[0]}`} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-marigold-300 px-6 font-semibold text-brand-950 transition-colors hover:bg-marigold-200">
+                <Phone className="h-4 w-4" /> Call now
               </a>
               <a
                 href={WA}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-neutral-200 bg-white px-6 font-medium text-neutral-900 shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-colors hover:border-neutral-300 hover:bg-neutral-50"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/20 px-6 font-medium text-white transition-colors hover:bg-white/10"
               >
-                <MessageCircle className="h-4 w-4 text-emerald-600" /> WhatsApp
+                <MessageCircle className="h-4 w-4 text-emerald-400" /> WhatsApp
               </a>
-              <Link
-                href="/portal"
-                className="group inline-flex h-12 items-center justify-center gap-2 rounded-full px-4 font-medium text-neutral-600 transition-colors hover:text-neutral-950"
-              >
-                View my policy <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-              </Link>
             </div>
-            <ul className="mt-10 flex flex-wrap gap-x-6 gap-y-2 text-sm text-neutral-500">
-              {["LIC life insurance", "Aditya Birla health insurance", `${INSURERS.length} insurance companies`].map((t) => (
-                <li key={t} className="flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-neutral-900" /> {t}
+          </Reveal>
+        </div>
+
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.4fr_1fr_1fr_1.3fr]">
+          <div>
+            <Logo tone="dark" markColor="#1f5a4e" />
+            <p className="mt-4 max-w-xs text-sm leading-relaxed">
+              Helping families and businesses in {AGENT.city} choose, keep and claim the right life, health and vehicle insurance — for{" "}
+              {AGENT.yearsExperience}+ years.
+            </p>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-white">Insurance</p>
+            <ul className="mt-4 grid gap-2.5 text-sm">
+              {["LIC life insurance", "Health & mediclaim", "Vehicle insurance", "Policy servicing & claims"].map((t) => (
+                <li key={t}>
+                  <a href="#services" className="transition-colors hover:text-white">
+                    {t}
+                  </a>
                 </li>
               ))}
             </ul>
           </div>
-
-          {/* Portrait with floating badges */}
-          <div className="relative mx-auto w-full max-w-[340px] animate-slide-up sm:max-w-[400px] lg:max-w-[440px]" style={{ animationDelay: "80ms" }}>
-            <div aria-hidden className="absolute -inset-3 -z-10 rounded-[1.6rem] border border-dashed border-neutral-300" />
-            <Parallax speed={0.06}>
-            <div className="relative overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-100 shadow-[0_40px_90px_-40px_rgb(0_0_0/0.45)] [&_img]:grayscale-[15%]">
-              <Image
-                src="/jayesh-sharma.jpg"
-                alt={`${AGENT.name}, ${AGENT.designation}`}
-                width={880}
-                height={1100}
-                priority
-                sizes="(max-width: 640px) 340px, (max-width: 1024px) 400px, 440px"
-                className="h-auto w-full object-cover"
-              />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/85 via-slate-950/40 to-transparent px-5 pb-5 pt-20">
-                <p className="text-xl font-semibold tracking-tight text-white">{AGENT.name}</p>
-                <p className="text-sm text-neutral-300">
-                  {AGENT.designation} · {AGENT.city.split(",")[0]}
-                </p>
-              </div>
-            </div>
-            </Parallax>
-
-            {/* Badges sit beside the head (top-left) and over the jacket (lower right) so the face stays clear. */}
-            <div className="animate-float absolute -left-4 top-5 flex items-center gap-2.5 rounded-xl border border-neutral-200 bg-white/95 px-3 py-2.5 shadow-[0_18px_40px_-18px_rgb(0_0_0/0.35)] backdrop-blur sm:-left-12 sm:top-8 sm:gap-3 sm:px-3.5 sm:py-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-neutral-950 text-white sm:h-10 sm:w-10">
-                <Clock className="h-5 w-5" />
-              </span>
-              <span className="leading-tight">
-                <span className="block text-base font-semibold text-neutral-900 sm:text-lg">{AGENT.yearsExperience}+ years</span>
-                <span className="block text-xs text-neutral-500">Experience</span>
-              </span>
-            </div>
-
-            <div style={{ animationDelay: "1.2s" }} className="animate-float absolute -right-4 bottom-[24%] flex items-center gap-2.5 rounded-xl border border-neutral-200 bg-white/95 px-3 py-2.5 shadow-[0_18px_40px_-18px_rgb(0_0_0/0.35)] backdrop-blur sm:-right-12 sm:bottom-[26%] sm:gap-3 sm:px-3.5 sm:py-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-neutral-950 text-white sm:h-10 sm:w-10">
-                <Users className="h-5 w-5" />
-              </span>
-              <span className="leading-tight">
-                <span className="block text-base font-semibold text-neutral-900 sm:text-lg">{fmt(AGENT.stats.lifeCustomers)}</span>
-                <span className="block text-[11px] text-neutral-500 sm:text-xs">Life insurance customers</span>
-              </span>
-            </div>
-
-            <div className="absolute -bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-medium text-neutral-700 shadow-[0_18px_40px_-18px_rgb(0_0_0/0.35)]">
-              <ShieldCheck className="h-4 w-4 text-neutral-900" /> LIC · Health · Vehicle insurance
-            </div>
+          <div>
+            <p className="text-sm font-semibold text-white">Quick links</p>
+            <ul className="mt-4 grid gap-2.5 text-sm">
+              <li><a href="#about" className="transition-colors hover:text-white">About</a></li>
+              <li><a href="#why" className="transition-colors hover:text-white">Why choose me</a></li>
+              <li><a href="#contact" className="transition-colors hover:text-white">Contact</a></li>
+              <li><Link href="/portal" className="transition-colors hover:text-white">Customer login</Link></li>
+              <li><Link href="/login" className="transition-colors hover:text-white">Agent login</Link></li>
+            </ul>
           </div>
-        </section>
-
-        {/* ───────────── Insurer logos ───────────── */}
-        <section aria-label="Insurance companies" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
-          <p className="mb-6 text-center font-mono text-[11px] uppercase tracking-[0.14em] text-neutral-400">
-            Policies from India&apos;s trusted insurers
-          </p>
-          <InsurerMarquee />
-        </section>
-
-        {/* ───────────── Stats band ───────────── */}
-        <section className="border-y border-neutral-200 bg-white">
-          <div className="mx-auto grid max-w-6xl grid-cols-2 divide-neutral-200 px-4 sm:px-6 md:grid-cols-4 md:divide-x">
-            {STATS.map((s) => (
-              <div key={s.label} className="px-2 py-10 text-center md:px-6 md:text-left">
-                <p className="tabular text-4xl font-semibold tracking-[-0.045em] text-neutral-950 sm:text-5xl">
-                  <CountUp to={s.value} suffix="+" />
-                </p>
-                <p className="mt-2 text-sm text-neutral-500">{s.label}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* ───────────── Services ───────────── */}
-        <section id="services" className="scroll-mt-20 py-20 sm:py-24">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <SectionHeading
-              eyebrow="My insurance work"
-              title="Complete protection under one advisor"
-              text="From LIC life insurance to health and vehicle cover — planned, placed and serviced personally."
-            />
-            <div className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-200 sm:grid-cols-2">
-              {SERVICES.map((s, i) => (
-                <Reveal key={s.title} delay={i * 90} className="h-full">
-                <article
-                  className="group relative h-full bg-white p-6 transition-colors duration-200 hover:bg-neutral-50 sm:p-8"
-                >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-900 shadow-[0_1px_2px_rgb(0_0_0/0.05)] transition-colors group-hover:bg-neutral-950 group-hover:text-white">
-                    <s.icon className="h-5 w-5" />
-                  </span>
-                  <h3 className="mt-6 text-xl font-semibold tracking-[-0.02em] text-neutral-950">{s.title}</h3>
-                  <p className="mt-2 leading-relaxed text-neutral-500">{s.text}</p>
-                  <ul className="mt-5 grid gap-2">
-                    {s.points.map((p) => (
-                      <li key={p} className="flex items-center gap-2 text-sm text-neutral-700">
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-neutral-400" /> {p}
-                      </li>
-                    ))}
-                  </ul>
-                </article>
-                </Reveal>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ───────────── Companies ───────────── */}
-        <section id="insurers" className="scroll-mt-20 pb-20 sm:pb-24">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <SectionHeading
-              eyebrow="Companies I work with"
-              title="The right insurer for every need"
-              text="Life insurance with LIC of India, health insurance with Aditya Birla, and vehicle & general insurance from multiple leading companies — so you can compare and choose."
-            />
-            <Reveal className="mt-10">
-              <InsurerGrid />
-            </Reveal>
-          </div>
-        </section>
-
-        {/* ───────────── About ───────────── */}
-        <section id="about" className="scroll-mt-20 border-y border-neutral-200 bg-neutral-50 py-20 sm:py-24">
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-2">
-            <div>
-              <SectionHeading
-                center={false}
-                eyebrow="About me"
-                title={`${AGENT.yearsExperience}+ years of trusted advice in ${AGENT.city.split(",")[0]}`}
-              />
-              <div className="mt-6 space-y-4 leading-relaxed text-neutral-600">
-                <p>
-                  I started my journey as an insurance advisor with one belief: every family deserves protection they truly understand.
-                  Since then I&apos;ve helped more than {fmt(AGENT.stats.lifeCustomers)} customers with LIC life insurance,{" "}
-                  {fmt(AGENT.stats.mediclaimCustomers)} with mediclaim and {fmt(AGENT.stats.generalCustomers)} with general and vehicle
-                  insurance.
-                </p>
-                <p>
-                  I work with LIC of India for life insurance, Aditya Birla for health insurance, and companies such as Digit,
-                  United India, Chola MS, Future Generali, National Insurance and Reliance Life — so every customer gets a plan that
-                  truly fits.
-                </p>
-                <p>
-                  My work doesn&apos;t end at the sale. I track every policy&apos;s premium dates, help with revivals, loans and nomination
-                  changes, and personally follow up on maturity and claim settlements.
-                </p>
-              </div>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {[
-                { icon: Users, title: "One advisor, every policy", text: "Life, health and vehicle insurance handled in one place." },
-                { icon: Clock, title: "Timely reminders", text: "Premium due tracking for every policyholder." },
-                { icon: ShieldCheck, title: "Claim support", text: "Guidance from documents to settlement." },
-                { icon: Smartphone, title: "Online access", text: "Customers can view their policy details any time." },
-              ].map((c) => (
-                <div key={c.title} className="rounded-xl border border-neutral-200 bg-white p-5 shadow-[0_1px_2px_rgb(0_0_0/0.03)]">
-                  <c.icon className="h-5 w-5 text-neutral-900" />
-                  <p className="mt-4 font-medium text-neutral-950">{c.title}</p>
-                  <p className="mt-1 text-sm text-neutral-500">{c.text}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ───────────── Why me ───────────── */}
-        <section id="why" className="scroll-mt-20 py-20 sm:py-24">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <SectionHeading eyebrow="Why choose me" title="Service you can count on, year after year" />
-            <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {WHY.map((w, i) => (
-                <Reveal key={w.title} delay={(i % 3) * 90}>
-                <div className="h-full rounded-xl border border-neutral-200 bg-white p-6 transition-colors hover:border-neutral-300">
-                  <w.icon className="h-5 w-5 text-neutral-900" />
-                  <h3 className="mt-5 font-medium text-neutral-950">{w.title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-neutral-500">{w.text}</p>
-                </div>
-                </Reveal>
-              ))}
-            </div>
-
-            <div className="mt-16 grid gap-5 md:grid-cols-3">
-              {STEPS.map((s, i) => (
-                <Reveal key={s.n} delay={i * 110}>
-                <div className="relative h-full border-t border-neutral-950 pt-5">
-                  <span className="font-mono text-xs text-neutral-400">{s.n}</span>
-                  <h3 className="mt-2 text-lg font-semibold tracking-[-0.02em] text-neutral-950">{s.title}</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-neutral-500">{s.text}</p>
-                </div>
-                </Reveal>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ───────────── Portal promo ───────────── */}
-        <section className="px-4 sm:px-6">
-          <div className="relative mx-auto max-w-6xl overflow-hidden rounded-2xl bg-neutral-950 px-6 py-12 text-white sm:px-12">
-            <div aria-hidden className="absolute inset-0 bg-[linear-gradient(to_right,rgb(255_255_255/0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.06)_1px,transparent_1px)] bg-[size:36px_36px] [mask-image:linear-gradient(to_left,black,transparent_70%)]" />
-            <div className="relative grid items-center gap-8 md:grid-cols-[1.4fr_1fr]">
-              <div>
-                <h2 className="text-2xl font-semibold tracking-[-0.03em] sm:text-3xl">Already my customer? Check your policy online.</h2>
-                <p className="mt-2 text-neutral-400">
-                  See your premium, F.U.P., next due date and maturity — just enter your policy number and date of birth.
-                </p>
-              </div>
-              <div className="flex flex-col gap-3 sm:flex-row md:justify-end">
-                <Link
-                  href="/portal"
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white px-6 font-medium text-neutral-950 transition-colors hover:bg-neutral-200"
-                >
-                  <UserRound className="h-4 w-4" /> Customer login
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ───────────── Contact ───────────── */}
-        <section id="contact" className="scroll-mt-20 py-20 sm:py-24">
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[1fr_1.15fr]">
-            <div>
-              <SectionHeading center={false} eyebrow="Contact" title="Let's plan your protection" text="Call, WhatsApp or email — I usually reply the same day." />
-              <div className="mt-8 flex items-center gap-4 rounded-xl border border-neutral-200 bg-neutral-50 p-4">
-                <Image
-                  src="/jayesh-sharma-avatar.jpg"
-                  alt={AGENT.name}
-                  width={64}
-                  height={64}
-                  className="h-14 w-14 shrink-0 rounded-full object-cover ring-1 ring-neutral-200"
-                />
-                <div className="min-w-0">
-                  <p className="font-semibold text-neutral-900">{AGENT.name}</p>
-                  <p className="text-sm text-neutral-600">{AGENT.designation}</p>
-                  <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
-                    <MapPin className="h-3.5 w-3.5" /> {AGENT.city}
-                  </p>
-                </div>
-              </div>
-              <div className="mt-4 grid gap-3">
-                {AGENT.phones.map((p) => (
-                  <a key={p} href={`tel:+91${p}`} className="flex items-center gap-4 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-400">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-900">
-                      <Phone className="h-5 w-5" />
-                    </span>
-                    <span>
-                      <span className="block text-xs text-neutral-500">Call</span>
-                      <span className="block font-semibold text-neutral-900">{formatPhone(p)}</span>
-                    </span>
-                  </a>
-                ))}
-                <a href={WA} target="_blank" rel="noopener noreferrer" className="flex items-center gap-4 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-400">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-900">
-                    <MessageCircle className="h-5 w-5" />
-                  </span>
-                  <span>
-                    <span className="block text-xs text-neutral-500">WhatsApp</span>
-                    <span className="block font-semibold text-neutral-900">{formatPhone(AGENT.phones[0])}</span>
-                  </span>
-                </a>
-                <a href={`mailto:${AGENT.email}`} className="flex items-center gap-4 rounded-xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-400">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-900">
-                    <Mail className="h-5 w-5" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-xs text-neutral-500">Email</span>
-                    <span className="block break-all font-semibold text-neutral-900">{AGENT.email}</span>
-                  </span>
-                </a>
-                <div className="flex items-center gap-4 rounded-xl border border-neutral-200 bg-white p-4">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-900">
-                    <MapPin className="h-5 w-5" />
-                  </span>
-                  <span>
-                    <span className="block text-xs text-neutral-500">Location</span>
-                    <span className="block font-semibold text-neutral-900">{AGENT.city}</span>
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-[0_30px_80px_-50px_rgb(0_0_0/0.4)] sm:p-8">
-              <h3 className="text-xl font-semibold text-neutral-900">Request a call back</h3>
-              <p className="mt-1 text-sm text-neutral-500">Share a few details and I&apos;ll get in touch.</p>
-              <div className="mt-6">
-                <CallbackForm phone={AGENT.phones[0]} />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ───────────── Footer ───────────── */}
-        <footer className="relative mt-4 overflow-hidden bg-neutral-950 text-neutral-400">
-
-          {/* CTA band */}
-          <div className="relative mx-auto max-w-6xl px-4 pt-14 sm:px-6">
-            <div className="flex flex-col gap-6 rounded-2xl border border-white/10 bg-white/[0.03] p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex items-center gap-4">
-                <Image
-                  src="/jayesh-sharma-avatar.jpg"
-                  alt={AGENT.name}
-                  width={56}
-                  height={56}
-                  className="h-14 w-14 shrink-0 rounded-full object-cover ring-1 ring-white/20"
-                />
-                <div>
-                  <p className="text-xl font-semibold tracking-tight text-white sm:text-2xl">Ready to secure your family&apos;s future?</p>
-                  <p className="mt-1 text-sm text-neutral-400">Life · Health · Vehicle insurance · Policy servicing & claims</p>
-                </div>
-              </div>
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <a
-                  href={`tel:+91${AGENT.phones[0]}`}
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white px-6 font-medium text-neutral-950 transition-colors hover:bg-neutral-200"
-                >
-                  <Phone className="h-4 w-4" /> Call now
-                </a>
-                <a
-                  href={WA}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/15 px-6 font-medium text-white transition-colors hover:bg-white/10"
-                >
-                  <MessageCircle className="h-4 w-4 text-emerald-400" /> WhatsApp
-                </a>
-              </div>
-            </div>
-          </div>
-
-          {/* Columns */}
-          <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.4fr_1fr_1fr_1.3fr]">
-            <div>
-              <Logo tone="dark" />
-              <p className="mt-4 max-w-xs text-sm leading-relaxed text-neutral-400">
-                Helping families and businesses in {AGENT.city} choose, keep and claim the right life, health and vehicle insurance
-                — for {AGENT.yearsExperience}+ years.
-              </p>
-              <div className="mt-5 flex gap-2">
-                <a href={`tel:+91${AGENT.phones[0]}`} aria-label="Call" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 transition-colors hover:bg-white/10">
-                  <Phone className="h-4 w-4" />
-                </a>
-                <a href={WA} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 transition-colors hover:bg-emerald-500/30">
-                  <MessageCircle className="h-4 w-4" />
-                </a>
-                <a href={`mailto:${AGENT.email}`} aria-label="Email" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 transition-colors hover:bg-white/10">
-                  <Mail className="h-4 w-4" />
-                </a>
-              </div>
-            </div>
-
-            <div>
-              <p className="font-mono text-xs uppercase tracking-[0.12em] text-neutral-500">Insurance</p>
-              <ul className="mt-4 grid gap-2.5 text-sm">
-                {["LIC life insurance", "Health & mediclaim", "Vehicle insurance", "Policy servicing & claims"].map((t) => (
-                  <li key={t}>
-                    <a href="#services" className="transition-colors hover:text-white">
-                      {t}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div>
-              <p className="font-mono text-xs uppercase tracking-[0.12em] text-neutral-500">Quick links</p>
-              <ul className="mt-4 grid gap-2.5 text-sm">
-                <li><a href="#about" className="transition-colors hover:text-white">About</a></li>
-                <li><a href="#why" className="transition-colors hover:text-white">Why choose me</a></li>
-                <li><a href="#contact" className="transition-colors hover:text-white">Contact</a></li>
-                <li><Link href="/portal" className="transition-colors hover:text-white">Customer login</Link></li>
-                <li><Link href="/login" className="transition-colors hover:text-white">Agent login</Link></li>
-              </ul>
-            </div>
-
-            <div>
-              <p className="font-mono text-xs uppercase tracking-[0.12em] text-neutral-500">Get in touch</p>
-              <ul className="mt-4 grid gap-3 text-sm">
-                {AGENT.phones.map((p) => (
-                  <li key={p}>
-                    <a href={`tel:+91${p}`} className="flex items-center gap-2.5 transition-colors hover:text-white">
-                      <Phone className="h-4 w-4 text-neutral-500" /> {formatPhone(p)}
-                    </a>
-                  </li>
-                ))}
-                <li>
-                  <a href={`mailto:${AGENT.email}`} className="flex items-center gap-2.5 break-all transition-colors hover:text-white">
-                    <Mail className="h-4 w-4 shrink-0 text-neutral-500" /> {AGENT.email}
+          <div>
+            <p className="text-sm font-semibold text-white">Get in touch</p>
+            <ul className="mt-4 grid gap-3 text-sm">
+              {AGENT.phones.map((p) => (
+                <li key={p}>
+                  <a href={`tel:+91${p}`} className="flex items-center gap-2.5 transition-colors hover:text-white">
+                    <Phone className="h-4 w-4 text-brand-300" /> {formatPhone(p)}
                   </a>
                 </li>
-                <li className="flex items-center gap-2.5">
-                  <MapPin className="h-4 w-4 text-neutral-500" /> {AGENT.city}
-                </li>
-              </ul>
-            </div>
+              ))}
+              <li>
+                <a href={`mailto:${AGENT.email}`} className="flex items-center gap-2.5 break-all transition-colors hover:text-white">
+                  <Mail className="h-4 w-4 shrink-0 text-brand-300" /> {AGENT.email}
+                </a>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <MapPin className="h-4 w-4 text-brand-300" /> {AGENT.city}
+              </li>
+            </ul>
           </div>
+        </div>
 
-          {/* Bottom bar */}
-          <div className="relative border-t border-white/10">
-            <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 text-xs text-neutral-500 sm:px-6 md:flex-row md:items-start md:justify-between">
-              <p>© {new Date().getFullYear()} {AGENT.name}. All rights reserved.</p>
-              <p className="max-w-2xl leading-relaxed md:text-right">
-                Insurance is the subject matter of solicitation. {AGENT.name} is an independent insurance advisor; this is not an official
-                website of any insurance company. Company names and logos are trademarks of their respective owners. Please read the sales
-                brochure carefully before concluding a sale.
-              </p>
-            </div>
+        <div className="border-t border-white/10">
+          <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 text-xs text-brand-100/50 sm:px-6 md:flex-row md:items-start md:justify-between">
+            <p>
+              © {new Date().getFullYear()} {AGENT.name}. All rights reserved.
+            </p>
+            <p className="max-w-2xl leading-relaxed md:text-right">
+              Insurance is the subject matter of solicitation. {AGENT.name} is an independent insurance advisor; this is not an official website of
+              any insurance company. Company names and logos are trademarks of their respective owners. Please read the sales brochure carefully
+              before concluding a sale.
+            </p>
           </div>
-        </footer>
-      </div>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -24,7 +24,7 @@ export function InsurerMarquee() {
       <ul className="flex w-max animate-[marquee_36s_linear_infinite] items-center py-2 group-hover:[animation-play-state:paused] motion-reduce:animate-none">
         {row.map((i, idx) => (
           <li key={`${i.slug}-${idx}`} aria-hidden={idx >= INSURERS.length} className="flex h-12 shrink-0 items-center pr-12 sm:pr-16">
-            <LogoImg i={i} className="max-h-10 max-w-[150px] opacity-80 grayscale-[35%] transition duration-200 hover:opacity-100 hover:grayscale-0 sm:max-h-11" />
+            <LogoImg i={i} className="max-h-10 max-w-[150px] opacity-90 transition-opacity duration-200 hover:opacity-100 sm:max-h-11" />
           </li>
         ))}
       </ul>
@@ -35,9 +35,9 @@ export function InsurerMarquee() {
 /** Grid of insurer cards with category chips. */
 export function InsurerGrid() {
   const tone: Record<string, string> = {
-    "Life insurance": "bg-neutral-950 text-white ring-neutral-950",
-    "Health insurance": "bg-neutral-100 text-neutral-700 ring-neutral-200",
-    "General & vehicle": "bg-white text-neutral-600 ring-neutral-200",
+    "Life insurance": "bg-brand-50 text-brand-800 ring-brand-200",
+    "Health insurance": "bg-marigold-50 text-marigold-700 ring-marigold-200",
+    "General & vehicle": "bg-stone-100 text-stone-600 ring-stone-200",
   };
   return (
     <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
@@ -45,14 +45,14 @@ export function InsurerGrid() {
         <li
           key={i.slug}
           className={cn(
-            "group flex flex-col items-center rounded-xl border bg-white p-4 text-center transition-[box-shadow,border-color] duration-200 hover:border-neutral-300 hover:shadow-[0_12px_30px_-20px_rgb(0_0_0/0.3)] sm:p-5",
-            "featured" in i && i.featured ? "border-neutral-900" : "border-neutral-200",
+            "group flex flex-col items-center rounded-2xl border bg-white p-4 text-center transition-[box-shadow,border-color] duration-200 hover:border-brand-200 hover:shadow-[0_14px_30px_-22px_rgb(17_59_51/0.45)] sm:p-5",
+            "featured" in i && i.featured ? "border-brand-300" : "border-stone-200",
           )}
         >
           <div className="flex h-16 w-full items-center justify-center sm:h-20">
             <LogoImg i={i} className="max-h-12 max-w-[85%] sm:max-h-14" />
           </div>
-          <p className="mt-3 text-sm font-semibold text-slate-900">{i.name}</p>
+          <p className="mt-3 text-sm font-semibold text-stone-900">{i.name}</p>
           <span className={cn("mt-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium ring-1", tone[i.category])}>{i.category}</span>
         </li>
       ))}
